@@ -9,6 +9,7 @@ import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SHIFT
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SPACE
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SYMBOL_COMMA
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SYMBOLS
+import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_ZWNJ
 
 /**
  * Layout data mirroring the real Badam layout facts (structure only, not copied files).
@@ -122,10 +123,11 @@ object KeyboardLayouts {
         listOf("*", "#", "-", "(", ")", "《", "》", "/", "\"").map { KeyDef.text(it) },
         listOf("~", "@", "…", "?", "!", ";", ":", "+", "=").map { KeyDef.text(it) },
         listOf(
-            KeyDef.special("123", CODE_NUMBERS, 1.4f),
+            KeyDef.special("123", CODE_NUMBERS, 1.2f),
+            KeyDef.special("ZWNJ", CODE_ZWNJ, 1.4f),
             KeyDef.special("空格", CODE_SPACE, 3.0f),
             KeyDef.special("字母", CODE_ABC, 1.4f),
-            KeyDef.special("↵", CODE_ENTER, 1.4f),
+            KeyDef.special("↵", CODE_ENTER, 1.2f),
         ),
     )
 

@@ -24,6 +24,18 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean("fast_uyghur", value).apply()
         }
 
+    var autoSpace: Boolean
+        get() = prefs.getBoolean("auto_space", true)
+        set(value) {
+            prefs.edit().putBoolean("auto_space", value).apply()
+        }
+
+    var autoCapitalize: Boolean
+        get() = prefs.getBoolean("auto_capitalize", true)
+        set(value) {
+            prefs.edit().putBoolean("auto_capitalize", value).apply()
+        }
+
     var vibrate: Boolean
         get() = prefs.getBoolean("vibrate", true)
         set(value) {
