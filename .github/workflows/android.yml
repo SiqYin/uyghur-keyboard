@@ -61,12 +61,15 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 1.0.0
+            Anar Keyboard 1.0.1
 
             - Traditional Uyghur (UEY) 30-key layout and Latin Uyghur (ULY) 26-key QWERTY
-            - Fast Uyghur vowel keys, punctuation panel, bottom-row `،` and `ئ`
+            - Bundled 60,000-word frequency dictionary with suggestions (shared by UEY and ULY)
+            - Edit-distance correction, auto-space, auto-capitalization
+            - English QWERTY and French AZERTY keyboards
+            - ZWNJ key and Uyghur punctuation `، ؛ ؟ ۔`
             - 12 UKIJ fonts, three themes
             - No ads, no tracking, only the VIBRATE permission
-          files: app/build/outputs/apk/debug/*.apk
+          files: AnarKeyboard-*.apk
           draft: false
           prerelease: false
