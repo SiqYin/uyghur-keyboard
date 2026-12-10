@@ -37,11 +37,11 @@ class SettingsActivity : AppCompatActivity() {
         fontSpinner.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_dropdown_item,
-            Fonts.items.map { it.label },
+            Fonts.ALL.map { it.label },
         )
-        fontSpinner.setSelection(Fonts.items.indexOfFirst { it.key == store.font }.coerceAtLeast(0))
+        fontSpinner.setSelection(Fonts.ALL.indexOfFirst { it.id == store.font }.coerceAtLeast(0))
         fontSpinner.onItemSelectedListener = SimpleItemSelected { position ->
-            store.font = Fonts.items.getOrElse(position) { Fonts.items[0] }.key
+            store.font = Fonts.ALL.getOrElse(position) { Fonts.ALL[0] }.id
         }
 
         val layoutSpinner = findViewById<Spinner>(R.id.spLayout)
