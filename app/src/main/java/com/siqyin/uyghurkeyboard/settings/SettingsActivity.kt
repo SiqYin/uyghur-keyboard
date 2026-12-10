@@ -1,0 +1,77 @@
+package com.siqyin.uyghurkeyboard.settings
+
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.Spinner
+import android.widget.Switch
+import androidx.appcompat.app.AppCompatActivity
+import com.siqyin.uyghurkeyboard.R
+
+class SettingsActivity : AppCompatActivity() {
+
+    private lateinit var store: SettingsStore
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_settings)
+        store = SettingsStore(this)
+
+        val themeSpinner = findViewById<Spinner>(R.id.spTheme)
+        val layouts = listOf(
+            getString(R.string.settings_theme_light),
+            getString(R.string.settings_theme_dark),
+            getString(R.string.settings_theme_eyecare),
+        )
+        val themeValues = listOf("light", "dark", "eyecare")
+        themeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, layouts)
+        themeSpinner.setSelection(themeValues.indexOf(store.theme).coerceAtLeast(0))
+        themeSpinner.onItemSelectedListener = SimpleItemSelected { position ->
+            store.theme = themeValues.getOrElse(position) { "light" }
+        }
+
+        val layoutSpinner = findViewById<Spinner>(R.id.spLayout)
+        val layoutNames = listOf(
+            getString(R.string.settings_layout_uey),
+            getString(R.string.settings_layout_uly),
+        )
+        val layoutValues = listOf("uey", "uly")
+        layoutSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, layoutNames)
+        layoutSpinner.setSelection(layoutValues.indexOf(store.defaultLayout).coerceAtLeast(0))
+        layoutSpinner.onItemSelectedListener = SimpleItemSelected { position ->
+            store.defaultLayout = layoutValues.getOrElse(position) { "uey" }
+        }
+
+        val fast = findViewById<Switch>(R.id.swFastUyghur)
+        fast.isChecked = store.fastUyghur
+        fast.setOnCheckedChangeListener { _, checked -> store.fastUyghur = checked }
+
+        val vibrate = findViewById<Switch>(R.id.swVibrate)
+        vibrate.isChecked = store.vibrate
+        vibrate.setOnCheckedChangeListener { _, checked -> store.vibrate = checked }
+
+        val sound = findViewById<Switch>(R.id.swSound)
+        sound.isChecked = store.sound
+        sound.setOnCheckedChangeListener { _, checked -> store.sound = checked }
+
+        val numberRow = findViewById<Switch>(R.id.swNumberRow)
+        numberRow.isChecked = store.showNumberRow
+        numberRow.setOnCheckedChangeListener { _, checked -> store.showNumberRow = checked }
+
+        findViewById<Button>(R.id.btnEnableIme).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        }
+    }
+}
+
+private class SimpleItemSelected(
+    private val onSelected: (Int) -> Unit,
+) : android.widget.AdapterView.OnItemSelectedListener {
+    override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+        onSelected(position)
+    }
+
+    override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+}

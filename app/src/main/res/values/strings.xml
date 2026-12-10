@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">Uyghur Keyboard</string>
+    <string name="app_name_ug">ئۇيغۇرچە كىرگۈزگۈچ</string>
+
+    <string name="settings_title">Uyghur Keyboard 设置</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_theme_eyecare">护眼</string>
+    <string name="settings_height">键盘高度</string>
+    <string name="settings_vibrate">按键振动</string>
+    <string name="settings_sound">按键音</string>
+    <string name="settings_default_layout">默认键盘</string>
+    <string name="settings_layout_uey">传统维文（UEY）</string>
+    <string name="settings_layout_uly">拉丁维文（ULY）</string>
+    <string name="settings_transliterate">拉丁输入自动转传统维文</string>
+    <string name="settings_number_row">显示数字行</string>
+    <string name="settings_font">字体</string>
+    <string name="settings_font_system">系统字体</string>
+    <string name="settings_clear_user_dict">清空用户词库</string>
+    <string name="settings_clear_done">已清空</string>
+    <string name="settings_enable_hint">请在系统设置 → 语言与输入法 → 键盘 中启用并切换本输入法。</string>
+    <string name="settings_open_ime_settings">打开输入法设置</string>
+
+    <string name="subtype_uyghur">维吾尔语</string>
+    <string name="key_space">空格</string>
+    <string name="key_enter">回车</string>
+    <string name="key_delete">删除</string>
+    <string name="key_shift">大写</string>
+    <string name="key_symbols">符号</string>
+    <string name="key_letters">字母</string>
+</resources>
