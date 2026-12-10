@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">Uyghur Keyboard</string>
-    <string name="app_name_ug">ئۇيغۇرچە كىرگۈزگۈچ</string>
+    <string name="app_name">Anar Keyboard</string>
+    <string name="app_name_ug">ئانار كىرگۈزگۈچ</string>
 
     <string name="settings_title">Uyghur Keyboard 设置</string>
     <string name="settings_theme">主题</string>

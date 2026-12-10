@@ -1,11 +1,13 @@
 package com.siqyin.uyghurkeyboard.keyboard
 
+import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_ABC
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_DELETE
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_ENTER
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_LANG
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_NUMBERS
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SHIFT
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SPACE
+import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SYMBOL_COMMA
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SYMBOLS
 
 /**
@@ -57,12 +59,11 @@ object KeyboardLayouts {
             KeyDef.special("⌫", CODE_DELETE),
         ),
         listOf(
-            KeyDef.special("!؟@", CODE_SYMBOLS, 1.2f),
+            KeyDef.special("،", CODE_SYMBOL_COMMA, 1.2f),
             KeyDef.special("123", CODE_NUMBERS, 1.2f),
-            KeyDef.text("،", popup = "…"),
             KeyDef.special("空格", CODE_SPACE, 3.0f),
-            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
             KeyDef.text("ئ"),
+            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
             KeyDef.special("↵", CODE_ENTER, 1.2f),
         ),
     )
@@ -116,16 +117,14 @@ object KeyboardLayouts {
         ),
     )
 
-    /** Symbol page shared by both layouts. */
+    /** Symbol page matching the punctuation panel: two rows of nine, then a function row. */
     val SYMBOLS: List<List<KeyDef>> = listOf(
-        listOf("،", "؛", "؟", "…", "!", "?").map { KeyDef.text(it) },
-        listOf("(", ")", "[", "]", "{", "}").map { KeyDef.text(it) },
-        listOf("«", "»", "\"", "'", ":", ";").map { KeyDef.text(it) },
-        listOf("@", "#", "%", "&", "*", "+").map { KeyDef.text(it) },
-        listOf("-", "_", "=", "/", "\\", "|").map { KeyDef.text(it) },
+        listOf("*", "#", "-", "(", ")", "《", "》", "/", "\"").map { KeyDef.text(it) },
+        listOf("~", "@", "…", "?", "!", ";", ":", "+", "=").map { KeyDef.text(it) },
         listOf(
             KeyDef.special("123", CODE_NUMBERS, 1.4f),
-            KeyDef.special("空格", CODE_SPACE, 3.2f),
+            KeyDef.special("空格", CODE_SPACE, 3.0f),
+            KeyDef.special("字母", CODE_ABC, 1.4f),
             KeyDef.special("↵", CODE_ENTER, 1.4f),
         ),
     )
@@ -136,7 +135,8 @@ object KeyboardLayouts {
         listOf(".", ",", ":", ";", "?", "!", "@", "#", "%", "&").map { KeyDef.text(it) },
         listOf(
             KeyDef.special("符号", CODE_SYMBOLS, 1.4f),
-            KeyDef.special("空格", CODE_SPACE, 3.2f),
+            KeyDef.special("空格", CODE_SPACE, 3.0f),
+            KeyDef.special("字母", CODE_ABC, 1.4f),
             KeyDef.special("↵", CODE_ENTER, 1.4f),
         ),
     )

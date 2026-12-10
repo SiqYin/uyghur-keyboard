@@ -9,6 +9,7 @@ import android.widget.Spinner
 import android.widget.Switch
 import androidx.appcompat.app.AppCompatActivity
 import com.siqyin.uyghurkeyboard.R
+import com.siqyin.uyghurkeyboard.ui.Fonts
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -30,6 +31,17 @@ class SettingsActivity : AppCompatActivity() {
         themeSpinner.setSelection(themeValues.indexOf(store.theme).coerceAtLeast(0))
         themeSpinner.onItemSelectedListener = SimpleItemSelected { position ->
             store.theme = themeValues.getOrElse(position) { "light" }
+        }
+
+        val fontSpinner = findViewById<Spinner>(R.id.spFont)
+        fontSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            Fonts.items.map { it.label },
+        )
+        fontSpinner.setSelection(Fonts.items.indexOfFirst { it.key == store.font }.coerceAtLeast(0))
+        fontSpinner.onItemSelectedListener = SimpleItemSelected { position ->
+            store.font = Fonts.items.getOrElse(position) { Fonts.items[0] }.key
         }
 
         val layoutSpinner = findViewById<Spinner>(R.id.spLayout)

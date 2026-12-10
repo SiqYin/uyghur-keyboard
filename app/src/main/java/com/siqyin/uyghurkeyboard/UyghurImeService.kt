@@ -12,6 +12,7 @@ import com.siqyin.uyghurkeyboard.keyboard.KeyDef
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardLayouts
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardView
 import com.siqyin.uyghurkeyboard.settings.SettingsStore
+import com.siqyin.uyghurkeyboard.ui.Fonts
 import com.siqyin.uyghurkeyboard.ui.Palette
 
 class UyghurImeService : InputMethodService(), KeyboardView.Listener {
@@ -36,6 +37,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener {
         view.listener = this
         view.palette = Palette.of(store.theme)
         view.fastUyghur = store.fastUyghur
+        view.typeface = Fonts.load(this, store.font)
         mode = if (store.defaultLayout == "uly") Mode.ULY else Mode.UEY
         page = Page.LETTERS
         keyboard = view
@@ -49,6 +51,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener {
         val view = keyboard ?: return
         view.palette = Palette.of(store.theme)
         view.fastUyghur = store.fastUyghur
+        view.typeface = Fonts.load(this, store.font)
         refresh(view)
     }
 
@@ -77,6 +80,14 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener {
             }
             KeyDef.CODE_NUMBERS -> {
                 page = Page.NUMBERS
+                refresh()
+            }
+            KeyDef.CODE_SYMBOL_COMMA -> {
+                page = Page.SYMBOLS
+                refresh()
+            }
+            KeyDef.CODE_ABC -> {
+                page = Page.LETTERS
                 refresh()
             }
             KeyDef.CODE_LANG -> {

@@ -30,6 +30,14 @@ class KeyboardView @JvmOverloads constructor(
     var fastUyghur: Boolean = true
     var shifted: Boolean = false
 
+    var typeface: Typeface = Typeface.DEFAULT
+        set(value) {
+            field = value
+            textPaint.typeface = value
+            invalidate()
+        }
+
+
     var rows: List<List<KeyDef>> = KeyboardLayouts.UEY
         set(value) {
             field = value
@@ -74,6 +82,7 @@ class KeyboardView @JvmOverloads constructor(
 
         fillPaint.color = palette.background
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fillPaint)
+        textPaint.typeface = typeface
 
         for ((key, rect) in keyRects) {
             val special = !key.isText

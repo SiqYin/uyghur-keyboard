@@ -29,6 +29,7 @@ data class KeyDef(
         const val CODE_LANG = -6
         const val CODE_ABC = -7
         const val CODE_NUMBERS = -8
+        const val CODE_SYMBOL_COMMA = -9
 
         fun text(label: String, fastOutput: String? = null, popup: String? = null): KeyDef =
             KeyDef(label = label, fastOutput = fastOutput, popup = popup)
