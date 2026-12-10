@@ -120,7 +120,7 @@ object KeyboardLayouts {
 
     /** Symbol page matching the punctuation panel: two rows of nine, then a function row. */
     val SYMBOLS: List<List<KeyDef>> = listOf(
-        listOf("*", "#", "-", "(", ")", "《", "》", "/", "\"").map { KeyDef.text(it) },
+        listOf("،", "؛", "؟", "۔", "*", "#", "(", ")", "《").map { KeyDef.text(it) },
         listOf("~", "@", "…", "?", "!", ";", ":", "+", "=").map { KeyDef.text(it) },
         listOf(
             KeyDef.special("123", CODE_NUMBERS, 1.2f),

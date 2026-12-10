@@ -63,7 +63,16 @@ distributed free under the SIL Open Font License and LGPL. See
 [`app/src/main/assets/fonts/UKIJ-LICENSE.md`](app/src/main/assets/fonts/UKIJ-LICENSE.md).
 ALKATIP and other commercial fonts are not included.
 
+## New in 1.0.1
+
+- **Word suggestions** — a bundled 60,000-word frequency list, shared by UEY and ULY.
+- **Correction** — edit-distance suggestions when a word is misspelled.
+- **Auto-space** — a space is added automatically between words; punctuation drops a pending space; a second space press inserts a real one.
+- **Auto-capitalization** — the first letter of a sentence is capitalized on the Latin and Western keyboards.
+- **Western keyboards** — English QWERTY and French AZERTY.
+- **ZWNJ key** — zero-width non-joiner on the symbol page, to separate two letters.
+- **Uyghur punctuation** — `، ؛ ؟ ۔` on the symbol page.
+
 ## Status
 
-Core input, layouts, punctuation panel, themes and font selection are implemented.
-A dictionary with candidate suggestions is planned.
+Core input, layouts, suggestions, correction, auto-space, capitalization, punctuation and font selection are implemented.
