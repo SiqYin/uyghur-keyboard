@@ -2,6 +2,7 @@ package com.siqyin.uyghurkeyboard.keyboard
 
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_DELETE
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_ENTER
+import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_LANG
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_NUMBERS
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SHIFT
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SPACE
@@ -56,12 +57,13 @@ object KeyboardLayouts {
             KeyDef.special("⌫", CODE_DELETE),
         ),
         listOf(
-            KeyDef.special("!؟@", CODE_SYMBOLS, 1.4f),
-            KeyDef.special("123", CODE_NUMBERS, 1.4f),
+            KeyDef.special("!؟@", CODE_SYMBOLS, 1.2f),
+            KeyDef.special("123", CODE_NUMBERS, 1.2f),
             KeyDef.text("،", popup = "…"),
-            KeyDef.special("空格", CODE_SPACE, 3.2f),
+            KeyDef.special("空格", CODE_SPACE, 3.0f),
+            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
             KeyDef.text("ئ"),
-            KeyDef.special("↵", CODE_ENTER, 1.4f),
+            KeyDef.special("↵", CODE_ENTER, 1.2f),
         ),
     )
 
@@ -104,12 +106,13 @@ object KeyboardLayouts {
             KeyDef.special("⌫", CODE_DELETE),
         ),
         listOf(
-            KeyDef.special("@?!", CODE_SYMBOLS, 1.4f),
-            KeyDef.special("123", CODE_NUMBERS, 1.4f),
+            KeyDef.special("@?!", CODE_SYMBOLS, 1.2f),
+            KeyDef.special("123", CODE_NUMBERS, 1.2f),
             KeyDef.text(",", popup = "…"),
-            KeyDef.special("空格", CODE_SPACE, 3.2f),
+            KeyDef.special("空格", CODE_SPACE, 3.0f),
+            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
             KeyDef.text("."),
-            KeyDef.special("↵", CODE_ENTER, 1.4f),
+            KeyDef.special("↵", CODE_ENTER, 1.2f),
         ),
     )
 

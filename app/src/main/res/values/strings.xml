@@ -13,7 +13,7 @@
     <string name="settings_default_layout">默认键盘</string>
     <string name="settings_layout_uey">传统维文（UEY）</string>
     <string name="settings_layout_uly">拉丁维文（ULY）</string>
-    <string name="settings_transliterate">拉丁输入自动转传统维文</string>
+    <string name="settings_transliterate">快速维语（元音自动加 ئ）</string>
     <string name="settings_number_row">显示数字行</string>
     <string name="settings_font">字体</string>
     <string name="settings_font_system">系统字体</string>
