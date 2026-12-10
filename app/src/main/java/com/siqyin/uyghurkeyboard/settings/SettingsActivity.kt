@@ -64,6 +64,14 @@ class SettingsActivity : AppCompatActivity() {
         vibrate.isChecked = store.vibrate
         vibrate.setOnCheckedChangeListener { _, checked -> store.vibrate = checked }
 
+        val autoSpace = findViewById<Switch>(R.id.swAutoSpace)
+        autoSpace.isChecked = store.autoSpace
+        autoSpace.setOnCheckedChangeListener { _, checked -> store.autoSpace = checked }
+
+        val autoCap = findViewById<Switch>(R.id.swAutoCapitalize)
+        autoCap.isChecked = store.autoCapitalize
+        autoCap.setOnCheckedChangeListener { _, checked -> store.autoCapitalize = checked }
+
         val sound = findViewById<Switch>(R.id.swSound)
         sound.isChecked = store.sound
         sound.setOnCheckedChangeListener { _, checked -> store.sound = checked }

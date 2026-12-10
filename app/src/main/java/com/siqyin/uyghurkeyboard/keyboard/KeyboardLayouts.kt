@@ -142,4 +142,52 @@ object KeyboardLayouts {
             KeyDef.special("↵", CODE_ENTER, 1.4f),
         ),
     )
+
+    /** English QWERTY keyboard. */
+    val EN: List<List<KeyDef>> = listOf(
+        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p").map { KeyDef.text(it) },
+        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l").map { KeyDef.text(it) },
+        listOf(
+            KeyDef.special("⇧", CODE_SHIFT),
+            KeyDef.text("z"), KeyDef.text("x"), KeyDef.text("c"), KeyDef.text("v"),
+            KeyDef.text("b"), KeyDef.text("n"), KeyDef.text("m"),
+            KeyDef.special("⌫", CODE_DELETE),
+        ),
+        listOf(
+            KeyDef.special("@?!", CODE_SYMBOLS, 1.2f),
+            KeyDef.special("123", CODE_NUMBERS, 1.2f),
+            KeyDef.special("空格", CODE_SPACE, 3.0f),
+            KeyDef.text("."),
+            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
+            KeyDef.special("↵", CODE_ENTER, 1.2f),
+        ),
+    )
+
+    /** French AZERTY keyboard with accent popups. */
+    val FR: List<List<KeyDef>> = listOf(
+        listOf(
+            KeyDef.text("a", popup = "à"), KeyDef.text("z"), KeyDef.text("e", popup = "é"),
+            KeyDef.text("r"), KeyDef.text("t"), KeyDef.text("y"), KeyDef.text("u", popup = "ù"),
+            KeyDef.text("i", popup = "î"), KeyDef.text("o", popup = "ô"), KeyDef.text("p"),
+        ),
+        listOf(
+            KeyDef.text("q"), KeyDef.text("s"), KeyDef.text("d"), KeyDef.text("f"),
+            KeyDef.text("g"), KeyDef.text("h"), KeyDef.text("j"), KeyDef.text("k"),
+            KeyDef.text("l"), KeyDef.text("m"),
+        ),
+        listOf(
+            KeyDef.special("⇧", CODE_SHIFT),
+            KeyDef.text("w"), KeyDef.text("x"), KeyDef.text("c", popup = "ç"),
+            KeyDef.text("v"), KeyDef.text("b"), KeyDef.text("n"),
+            KeyDef.text("'"), KeyDef.special("⌫", CODE_DELETE),
+        ),
+        listOf(
+            KeyDef.special("@?!", CODE_SYMBOLS, 1.2f),
+            KeyDef.special("123", CODE_NUMBERS, 1.2f),
+            KeyDef.special("空格", CODE_SPACE, 3.0f),
+            KeyDef.text(","),
+            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
+            KeyDef.special("↵", CODE_ENTER, 1.2f),
+        ),
+    )
 }

@@ -6,8 +6,17 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.siqyin.uyghurkeyboard.engine.Candidate
+import com.siqyin.uyghurkeyboard.engine.InputLogic
+import com.siqyin.uyghurkeyboard.engine.UyghurDictionary
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardLayouts
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardView
@@ -15,65 +24,137 @@ import com.siqyin.uyghurkeyboard.settings.SettingsStore
 import com.siqyin.uyghurkeyboard.ui.Fonts
 import com.siqyin.uyghurkeyboard.ui.Palette
 
-class UyghurImeService : InputMethodService(), KeyboardView.Listener {
+class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic.Host {
 
-    private enum class Mode { UEY, ULY }
+    private enum class Lang { UEY, ULY, EN, FR }
 
     private enum class Page { LETTERS, SYMBOLS, NUMBERS }
 
     private lateinit var store: SettingsStore
+    private lateinit var dictionary: UyghurDictionary
+    private lateinit var logic: InputLogic
+
     private var keyboard: KeyboardView? = null
-    private var mode = Mode.UEY
+    private var candidateBar: LinearLayout? = null
+    private var candidateScroll: HorizontalScrollView? = null
+
+    private var lang = Lang.UEY
     private var page = Page.LETTERS
-    private var shifted = false
+
+    private val punctuation = setOf("،", "؛", "؟", "۔", ",", ".", "!", "?", ";", ":", "…", "\"", "'")
+    private val sentenceEnd = setOf("۔", "؟", "!", "?", ".")
 
     override fun onCreate() {
         super.onCreate()
         store = SettingsStore(this)
+        dictionary = UyghurDictionary(this)
+        logic = InputLogic(dictionary, this)
+        logic.autoSpace = store.autoSpace
+        logic.autoCapitalize = store.autoCapitalize
     }
 
     override fun onCreateInputView(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Palette.of(store.theme).background)
+        }
+
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            visibility = View.GONE
+        }
+        candidateBar = bar
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(bar)
+        }
+        candidateScroll = scroll
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+
         val view = KeyboardView(this)
         view.listener = this
         view.palette = Palette.of(store.theme)
         view.fastUyghur = store.fastUyghur
         view.typeface = Fonts.load(this, store.font)
-        mode = if (store.defaultLayout == "uly") Mode.ULY else Mode.UEY
-        page = Page.LETTERS
         keyboard = view
-        refresh(view)
-        return view
+        root.addView(
+            view,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+
+        lang = when (store.defaultLayout) {
+            "uly" -> Lang.ULY
+            "en" -> Lang.EN
+            "fr" -> Lang.FR
+            else -> Lang.UEY
+        }
+        page = Page.LETTERS
+        applyLanguage(view)
+        return root
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        shifted = false
+        logic.reset()
+        logic.autoSpace = store.autoSpace
+        logic.autoCapitalize = store.autoCapitalize
         val view = keyboard ?: return
         view.palette = Palette.of(store.theme)
         view.fastUyghur = store.fastUyghur
         view.typeface = Fonts.load(this, store.font)
-        refresh(view)
+        page = Page.LETTERS
+        applyLanguage(view)
     }
 
-    private fun refresh(target: KeyboardView? = keyboard) {
-        val view = target ?: return
-        view.shifted = shifted
+    private fun applyLanguage(view: KeyboardView) {
+        when (lang) {
+            Lang.UEY -> {
+                logic.script = InputLogic.Script.UEY
+                view.rows = KeyboardLayouts.UEY
+            }
+            Lang.ULY -> {
+                logic.script = InputLogic.Script.ULY
+                view.rows = KeyboardLayouts.ULY
+            }
+            Lang.EN -> {
+                logic.script = InputLogic.Script.WESTERN
+                view.rows = KeyboardLayouts.EN
+            }
+            Lang.FR -> {
+                logic.script = InputLogic.Script.WESTERN
+                view.rows = KeyboardLayouts.FR
+            }
+        }
+        view.fastUyghur = store.fastUyghur
+        logic.setShift(false)
+    }
+
+    private fun refresh() {
+        val view = keyboard ?: return
+        view.shifted = logic.isShifted()
         view.rows = when (page) {
             Page.SYMBOLS -> KeyboardLayouts.SYMBOLS
             Page.NUMBERS -> KeyboardLayouts.NUMBERS
-            Page.LETTERS -> if (mode == Mode.UEY) KeyboardLayouts.UEY else KeyboardLayouts.ULY
+            Page.LETTERS -> when (lang) {
+                Lang.UEY -> KeyboardLayouts.UEY
+                Lang.ULY -> KeyboardLayouts.ULY
+                Lang.EN -> KeyboardLayouts.EN
+                Lang.FR -> KeyboardLayouts.FR
+            }
         }
     }
 
     override fun onKey(key: KeyDef) {
         when (key.code) {
-            KeyDef.CODE_DELETE -> delete()
-            KeyDef.CODE_ENTER -> enter()
-            KeyDef.CODE_SPACE -> commit(" ")
-            KeyDef.CODE_SHIFT -> {
-                shifted = !shifted
-                refresh()
-            }
+            KeyDef.CODE_DELETE -> logic.backspace()
+            KeyDef.CODE_SPACE -> logic.space()
+            KeyDef.CODE_ENTER -> onEnter()
+            KeyDef.CODE_SHIFT -> logic.setShift(!logic.isShifted())
             KeyDef.CODE_SYMBOLS -> {
                 page = Page.SYMBOLS
                 refresh()
@@ -90,51 +171,78 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener {
                 page = Page.LETTERS
                 refresh()
             }
-            KeyDef.CODE_LANG -> {
-                mode = if (mode == Mode.UEY) Mode.ULY else Mode.UEY
-                page = Page.LETTERS
-                shifted = false
-                refresh()
-            }
-            else -> {
-                if (key.isText) commit(textFor(key))
-            }
+            KeyDef.CODE_ZWNJ -> logic.commitRaw("\u200c")
+            KeyDef.CODE_LANG -> cycleLanguage()
+            else -> if (key.isText) handleText(textFor(key))
         }
         feedback()
     }
 
-    private fun textFor(key: KeyDef): String {
-        if (mode == Mode.ULY && shifted && key.label.length == 1 && key.label[0] in 'a'..'z') {
-            return key.label.uppercase()
+    private fun handleText(raw: String) {
+        if (page != Page.LETTERS) {
+            if (raw in punctuation) {
+                logic.punctuation(raw, raw in sentenceEnd)
+            } else {
+                logic.commitRaw(raw)
+            }
+            return
         }
-        if (mode == Mode.UEY && store.fastUyghur && key.fastOutput != null) {
+        logic.typeLetter(raw)
+    }
+
+    private fun textFor(key: KeyDef): String {
+        if (lang == Lang.UEY && store.fastUyghur && key.fastOutput != null) {
             return key.fastOutput
         }
         return key.output
     }
 
-    private fun commit(text: String) {
-        currentInputConnection?.commitText(text, 1)
-    }
-
-    private fun delete() {
-        val connection = currentInputConnection ?: return
-        if (connection.getSelectedText(0).isNullOrEmpty()) {
-            connection.deleteSurroundingText(1, 0)
-        } else {
-            connection.commitText("", 1)
+    private fun cycleLanguage() {
+        lang = when (lang) {
+            Lang.UEY -> Lang.ULY
+            Lang.ULY -> Lang.EN
+            Lang.EN -> Lang.FR
+            Lang.FR -> Lang.UEY
         }
+        page = Page.LETTERS
+        keyboard?.let { applyLanguage(it) }
+        logic.reset()
     }
 
-    private fun enter() {
-        val connection = currentInputConnection ?: return
+    private fun onEnter() {
         val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
+        logic.enter()
+        val connection = currentInputConnection ?: return
         if (action != null && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
             connection.performEditorAction(action)
         } else {
             connection.commitText("\n", 1)
         }
     }
+
+    override fun inputConnection(): InputConnection? = currentInputConnection
+
+    override fun onCandidatesChanged(items: List<Candidate>) {
+        val bar = candidateBar ?: return
+        bar.removeAllViews()
+        candidateScroll?.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        val color = Palette.of(store.theme).text
+        for (item in items) {
+            val view = TextView(this)
+            view.text = item.display
+            view.textSize = 18f
+            view.setTextColor(color)
+            view.setPadding(dp(12), dp(6), dp(12), dp(6))
+            view.setOnClickListener { logic.commitCandidate(item) }
+            bar.addView(view)
+        }
+    }
+
+    override fun onShiftChanged(shifted: Boolean) {
+        keyboard?.shifted = shifted
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     @Suppress("DEPRECATION")
     private fun feedback() {

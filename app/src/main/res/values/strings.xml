@@ -2,7 +2,7 @@
     <string name="app_name">Anar Keyboard</string>
     <string name="app_name_ug">ئانار كىرگۈزگۈچ</string>
 
-    <string name="settings_title">Uyghur Keyboard 设置</string>
+    <string name="settings_title">Anar Keyboard 设置</string>
     <string name="settings_theme">主题</string>
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色</string>
@@ -14,6 +14,8 @@
     <string name="settings_layout_uey">传统维文（UEY）</string>
     <string name="settings_layout_uly">拉丁维文（ULY）</string>
     <string name="settings_transliterate">快速维语（元音自动加 ئ）</string>
+    <string name="settings_auto_space">自动空格</string>
+    <string name="settings_auto_capitalize">自动首字母大写</string>
     <string name="settings_number_row">显示数字行</string>
     <string name="settings_font">字体</string>
     <string name="settings_font_system">系统字体</string>

@@ -64,12 +64,26 @@
             android:layout_marginTop="20dp"
             android:text="@string/settings_transliterate" />
 
-        <Switch
+<Switch
             android:id="@+id/swVibrate"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="20dp"
             android:text="@string/settings_vibrate" />
+
+        <Switch
+            android:id="@+id/swAutoSpace"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_auto_space" />
+
+        <Switch
+            android:id="@+id/swAutoCapitalize"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_auto_capitalize" />
 
         <Switch
             android:id="@+id/swSound"
