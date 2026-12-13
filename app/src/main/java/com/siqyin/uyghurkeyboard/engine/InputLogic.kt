@@ -56,18 +56,8 @@ class InputLogic(
 
     fun typeLetter(raw: String) {
         val connection = host.inputConnection() ?: return
-        var text = raw
-        if (script != Script.UEY) {
-            val atStart = autoCapitalize && sentenceStart && buffer.isEmpty()
-            text = when {
-                shifted -> raw.uppercase(Locale.ROOT)
-                atStart -> capitalizeFirst(raw)
-                else -> raw
-            }
-            if (shifted || atStart) capitalizeActive = true
-        }
+        val text = if (script != Script.UEY && shifted) raw.uppercase(Locale.ROOT) else raw
         buffer.append(text)
-        sentenceStart = false
         connection.setComposingText(buffer, 1)
         updateCandidates()
     }
@@ -162,13 +152,8 @@ class InputLogic(
     fun commitCandidate(candidate: Candidate) {
         val connection = host.inputConnection() ?: return
         val original = candidate.commit
-        val out = if (script != Script.UEY && capitalizeActive) {
-            capitalizeFirst(original)
-        } else {
-            original
-        }
+        val out = original
         buffer.clear()
-        capitalizeActive = false
         if (autoSpace && !out.endsWith(" ")) {
             connection.commitText("$out ", 1)
             hasTrailingAutoSpace = true
@@ -188,6 +173,17 @@ class InputLogic(
         shifted = false
         capitalizeActive = false
         host.onCandidatesChanged(emptyList())
+    }
+
+    fun hasComposing(): Boolean = buffer.isNotEmpty()
+
+    fun currentRaw(): String = buffer.toString()
+
+    /** Commit the in-progress word without auto space (used when leaving the letters page). */
+    fun commitPending() {
+        val connection = host.inputConnection() ?: return
+        if (buffer.isNotEmpty()) commitWord(connection, withAutoSpace = false)
+        updateCandidates()
     }
 
     private fun commitWord(connection: InputConnection, withAutoSpace: Boolean) {

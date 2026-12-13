@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feat/1.0.5-ui ]
     tags: [ 'v*' ]
   workflow_dispatch:
 

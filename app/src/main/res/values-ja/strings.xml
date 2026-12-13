@@ -33,4 +33,5 @@
     <string name="key_shift">シフト</string>
     <string name="key_symbols">記号</string>
     <string name="key_letters">文字</string>
+    <string name="key_clipboard">クリップボード</string>
 </resources>

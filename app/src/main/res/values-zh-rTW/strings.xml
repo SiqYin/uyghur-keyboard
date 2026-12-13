@@ -33,4 +33,5 @@
     <string name="key_shift">大寫</string>
     <string name="key_symbols">符號</string>
     <string name="key_letters">字母</string>
+    <string name="key_clipboard">剪貼簿</string>
 </resources>

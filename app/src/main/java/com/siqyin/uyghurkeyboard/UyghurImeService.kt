@@ -2,17 +2,19 @@ package com.siqyin.uyghurkeyboard
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,42 +22,56 @@ import com.siqyin.uyghurkeyboard.engine.Candidate
 import com.siqyin.uyghurkeyboard.engine.InputLogic
 import com.siqyin.uyghurkeyboard.engine.KenLmScorer
 import com.siqyin.uyghurkeyboard.engine.UyghurDictionary
+import com.siqyin.uyghurkeyboard.keyboard.EmojiPanelView
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardLayouts
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardView
+import com.siqyin.uyghurkeyboard.settings.SettingsActivity
 import com.siqyin.uyghurkeyboard.settings.SettingsStore
 import com.siqyin.uyghurkeyboard.ui.AppTheme
-
 import com.siqyin.uyghurkeyboard.ui.Fonts
 import com.siqyin.uyghurkeyboard.ui.Palette
+import java.util.ArrayDeque
 
+/**
+ * Uyghur / Latin / English keyboard IME.
+ *
+ * Top bar shows a pre-edit + candidate row while composing, or quick chips (script toggle,
+ * clipboard, settings) when idle. The function-row globe key switches Uyghur <-> English on
+ * tap and opens the system keyboard picker on long-press.
+ */
 class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic.Host {
 
-    private enum class Lang { UEY, ULY, EN, FR }
-
-    private enum class Page { LETTERS, SYMBOLS, NUMBERS }
-
-    private enum class Panel { CANDIDATES, CLIPBOARD, EDIT }
+    private enum class Screen { UYGHUR, ENGLISH }
+    private enum class Page { LETTERS, SYMBOLS, NUMBERS, EMOJI }
+    private enum class Panel { CANDIDATES, CLIPBOARD }
 
     private lateinit var store: SettingsStore
     private lateinit var dictionary: UyghurDictionary
     private lateinit var logic: InputLogic
 
+    private var rootLayout: LinearLayout? = null
+    private var topBar: LinearLayout? = null
+    private var quickScroll: HorizontalScrollView? = null
+    private var scriptChip: TextView? = null
+    private var clipChip: TextView? = null
+    private var candidateBox: LinearLayout? = null
+    private var preeditView: TextView? = null
+    private var candidateRow: LinearLayout? = null
+    private var dividerView: View? = null
     private var keyboard: KeyboardView? = null
-    private var candidateBar: LinearLayout? = null
-    private var candidateScroll: HorizontalScrollView? = null
-    private var rootView: LinearLayout? = null
+    private var emojiPanel: EmojiPanelView? = null
 
+    private var screen = Screen.UYGHUR
+    private var scriptUly = false
+    private var page = Page.LETTERS
+    private var panel = Panel.CANDIDATES
+    private var lastCandidates: List<Candidate> = emptyList()
     private var lastShiftTime = 0L
     private var capsLock = false
 
     private var clipboardManager: ClipboardManager? = null
     private val clipHistory = ArrayDeque<String>()
-    private var lastCandidates: List<Candidate> = emptyList()
-    private var panel = Panel.CANDIDATES
-
-    private var lang = Lang.UEY
-    private var page = Page.LETTERS
 
     private val punctuation = setOf("،", "؛", "؟", "۔", ",", ".", "!", "?", ";", ":", "…", "\"", "'")
     private val sentenceEnd = setOf("۔", "؟", "!", "?", ".")
@@ -65,353 +81,423 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         store = SettingsStore(this)
         dictionary = UyghurDictionary(this)
         logic = InputLogic(dictionary, this)
-        logic.autoSpace = store.autoSpace
-        logic.autoCapitalize = store.autoCapitalize
-        logic.autoCorrect = store.autoCorrect
-        logic.rememberWords = store.rememberWords
         KenLmScorer.loadAsync(this)
         setupClipboard()
     }
 
     override fun onCreateInputView(): View {
+        val pal = AppTheme.palette(this, store.themeMode)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(AppTheme.palette(this@UyghurImeService, store.themeMode).background)
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setBackgroundColor(pal.background)
         }
-        rootView = root
+        rootLayout = root
 
-        val toolRow = LinearLayout(this).apply {
+        val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(2), dp(8), dp(2))
+            setBackgroundColor(pal.barBackground)
         }
-        toolRow.addView(toolButton("\uD83D\uDCCB") { togglePanel(Panel.CLIPBOARD) })
-        toolRow.addView(toolButton("\u270F") { togglePanel(Panel.EDIT) })
-        root.addView(
-            toolRow,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
+        topBar = top
 
-        val bar = LinearLayout(this).apply {
+        val quick = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(dp(6), dp(3), dp(6), dp(3))
+        }
+        scriptChip = makeChip(pal) { toggleScript() }
+        clipChip = makeChip(pal) { toggleClipboard() }
+        val settingsChip = makeChip(pal) {
+            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        settingsChip.text = "\u2699"
+        quick.addView(scriptChip, chipLp())
+        quick.addView(clipChip, chipLp())
+        quick.addView(settingsChip, chipLp())
+        quickScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(quick)
+        }
+        top.addView(quickScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
         }
-        candidateBar = bar
-        val scroll = HorizontalScrollView(this).apply {
+        candidateBox = box
+        preeditView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        box.addView(preeditView)
+        candidateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val candScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            addView(bar)
+            addView(candidateRow)
         }
-        candidateScroll = scroll
-        root.addView(
-            scroll,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
+        box.addView(candScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(box, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        val view = KeyboardView(this)
-        view.listener = this
-        view.palette = AppTheme.palette(this, store.themeMode)
-        view.fastUyghur = store.fastUyghur
-        view.typeface = Fonts.load(this, store.font)
-        keyboard = view
-        root.addView(
-            view,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
+        root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        lang = when (store.defaultLayout) {
-            "uly" -> Lang.ULY
-            "en" -> Lang.EN
-            "fr" -> Lang.FR
-            else -> Lang.UEY
+        dividerView = View(this).apply { setBackgroundColor(pal.divider) }
+        root.addView(dividerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+
+        keyboard = KeyboardView(this).apply {
+            listener = this@UyghurImeService
+            palette = pal
+            typeface = Fonts.load(this@UyghurImeService, store.font)
+            labelOverrides = mapOf(KeyDef.CODE_SPACE to getString(R.string.key_space))
         }
-        page = Page.LETTERS
-        applyLanguage(view)
+        root.addView(keyboard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        emojiPanel = EmojiPanelView(this).apply {
+            visibility = View.GONE
+            listener = object : EmojiPanelView.Listener {
+                override fun onEmojiSelected(emoji: String) {
+                    logic.commitPending()
+                    logic.commitRaw(emoji)
+                    feedback()
+                }
+                override fun onReturnToLetters() { page = Page.LETTERS; refreshRows(); feedback() }
+                override fun onOpenSymbols() { page = Page.SYMBOLS; refreshRows(); feedback() }
+                override fun onSpace() { logic.space(); feedback() }
+                override fun onBackspace() { logic.backspace(); feedback() }
+                override fun onEnter() { onEnter(); feedback() }
+            }
+        }
+        root.addView(emojiPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        applyThemeAndPrefs()
+        refreshRows()
+        showQuick()
         return root
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         logic.reset()
-        panel = Panel.CANDIDATES
         logic.autoSpace = store.autoSpace
-        logic.autoCapitalize = store.autoCapitalize
         logic.autoCorrect = store.autoCorrect
         logic.rememberWords = store.rememberWords
-        val view = keyboard ?: return
-        val pal = AppTheme.palette(this, store.themeMode)
-        view.palette = pal
-        view.invalidate()
-        rootView?.setBackgroundColor(pal.background)
-        view.fastUyghur = store.fastUyghur
-        view.typeface = Fonts.load(this, store.font)
+        screen = Screen.UYGHUR
+        scriptUly = store.defaultLayout == "uly"
         page = Page.LETTERS
-        applyLanguage(view)
-    }
-
-    private fun applyLanguage(view: KeyboardView) {
-        when (lang) {
-            Lang.UEY -> {
-                logic.script = InputLogic.Script.UEY
-                view.rows = KeyboardLayouts.UEY
-            }
-            Lang.ULY -> {
-                logic.script = InputLogic.Script.ULY
-                view.rows = KeyboardLayouts.ULY
-            }
-            Lang.EN -> {
-                logic.script = InputLogic.Script.WESTERN
-                view.rows = KeyboardLayouts.EN
-            }
-            Lang.FR -> {
-                logic.script = InputLogic.Script.WESTERN
-                view.rows = KeyboardLayouts.FR
-            }
-        }
-        view.fastUyghur = store.fastUyghur
+        panel = Panel.CANDIDATES
+        capsLock = false
+        lastShiftTime = 0L
         logic.setShift(false)
+        applyThemeAndPrefs()
+        refreshRows()
+        showQuick()
+        // Auto-capitalise: "press Shift once" as the keyboard appears (Latin scripts only).
+        if (store.autoCapitalize && canCapitalize()) logic.setShift(true)
     }
 
-    private fun refresh() {
-        val view = keyboard ?: return
-        view.shifted = logic.isShifted()
-        view.rows = when (page) {
+    override fun onFinishInputView(finishingInput: Boolean) {
+        logic.commitPending()
+        super.onFinishInputView(finishingInput)
+    }
+
+    private fun canCapitalize(): Boolean = screen == Screen.ENGLISH || (screen == Screen.UYGHUR && scriptUly)
+
+    private fun applyThemeAndPrefs() {
+        val pal = AppTheme.palette(this, store.themeMode)
+        rootLayout?.setBackgroundColor(pal.background)
+        topBar?.setBackgroundColor(pal.barBackground)
+        dividerView?.setBackgroundColor(pal.divider)
+        preeditView?.setTextColor(pal.accent)
+        keyboard?.apply {
+            palette = pal
+            typeface = Fonts.load(this@UyghurImeService, store.font)
+            labelOverrides = mapOf(KeyDef.CODE_SPACE to getString(R.string.key_space))
+        }
+        emojiPanel?.applyPalette(pal)
+        updateChips(pal)
+    }
+
+    private fun updateChips(pal: Palette) {
+        scriptChip?.apply {
+            text = if (scriptUly) "ULY" else "UEY"
+            visibility = if (screen == Screen.UYGHUR && page == Page.LETTERS) View.VISIBLE else View.GONE
+            setTextColor(pal.accent)
+            background = pill(pal.chipBackground, dp(14).toFloat())
+        }
+        clipChip?.apply {
+            text = "\uD83D\uDCCB"
+            setTextColor(pal.accent)
+            background = pill(pal.chipBackground, dp(14).toFloat())
+        }
+    }
+
+    private fun refreshRows() {
+        val kv = keyboard ?: return
+        val ep = emojiPanel
+        val rowCount = 4
+        ep?.setPanelHeight(dp(52 * rowCount + 5 * 4))
+        if (page == Page.EMOJI) {
+            kv.visibility = View.GONE
+            ep?.visibility = View.VISIBLE
+            return
+        }
+        ep?.visibility = View.GONE
+        kv.visibility = View.VISIBLE
+        logic.script = when {
+            screen == Screen.ENGLISH -> InputLogic.Script.WESTERN
+            scriptUly -> InputLogic.Script.ULY
+            else -> InputLogic.Script.UEY
+        }
+        kv.rows = when (page) {
             Page.SYMBOLS -> KeyboardLayouts.SYMBOLS
             Page.NUMBERS -> KeyboardLayouts.NUMBERS
-            Page.LETTERS -> when (lang) {
-                Lang.UEY -> KeyboardLayouts.UEY
-                Lang.ULY -> KeyboardLayouts.ULY
-                Lang.EN -> KeyboardLayouts.EN
-                Lang.FR -> KeyboardLayouts.FR
+            else -> when (screen) {
+                Screen.ENGLISH -> KeyboardLayouts.EN
+                Screen.UYGHUR -> if (scriptUly) KeyboardLayouts.ULY else KeyboardLayouts.UEY
             }
         }
+        kv.shifted = logic.isShifted()
     }
 
-    override fun onKey(key: KeyDef) {
+    override fun onKeyTap(key: KeyDef) {
         when (key.code) {
+            KeyDef.CODE_SHIFT -> handleShift()
             KeyDef.CODE_DELETE -> logic.backspace()
             KeyDef.CODE_SPACE -> logic.space()
             KeyDef.CODE_ENTER -> onEnter()
-            KeyDef.CODE_SHIFT -> {
-                val now = System.currentTimeMillis()
-                if (now - lastShiftTime in 1..350) {
-                    capsLock = !capsLock
-                    logic.setShift(capsLock)
-                } else if (capsLock) {
-                    capsLock = false
-                    logic.setShift(false)
-                } else {
-                    logic.setShift(!logic.isShifted())
-                }
-                lastShiftTime = now
-            }
-            KeyDef.CODE_SYMBOLS -> {
-                page = Page.SYMBOLS
-                refresh()
-            }
-            KeyDef.CODE_NUMBERS -> {
-                page = Page.NUMBERS
-                refresh()
-            }
-            KeyDef.CODE_SYMBOL_COMMA -> {
-                page = Page.SYMBOLS
-                refresh()
-            }
-            KeyDef.CODE_ABC -> {
-                page = Page.LETTERS
-                refresh()
-            }
+            KeyDef.CODE_SYMBOLS -> { logic.commitPending(); page = Page.SYMBOLS; refreshRows() }
+            KeyDef.CODE_NUMBERS -> { logic.commitPending(); page = Page.NUMBERS; refreshRows() }
+            KeyDef.CODE_ABC -> { logic.commitPending(); page = Page.LETTERS; refreshRows() }
+            KeyDef.CODE_SYMBOL_COMMA -> handleChar("،")
             KeyDef.CODE_ZWNJ -> logic.commitRaw("\u200c")
-            KeyDef.CODE_LANG -> cycleLanguage()
-            else -> if (key.isText) handleText(textFor(key))
+            KeyDef.CODE_LANG -> handleGlobeShort()
+            KeyDef.CODE_EMOJI -> { logic.commitPending(); page = if (page == Page.EMOJI) Page.LETTERS else Page.EMOJI; refreshRows() }
+            else -> handleCharacterKey(key)
         }
         feedback()
     }
 
-    private fun handleText(raw: String) {
-        if (page != Page.LETTERS) {
-            if (raw in punctuation) {
-                logic.punctuation(raw, raw in sentenceEnd)
-            } else {
-                logic.commitRaw(raw)
-            }
+    override fun onKeyLongPress(key: KeyDef): Boolean {
+        if (key.code == KeyDef.CODE_LANG) {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showInputMethodPicker()
+            feedback()
+            return true
+        }
+        return false
+    }
+
+    private fun handleShift() {
+        val now = System.currentTimeMillis()
+        if (now - lastShiftTime in 1..350) {
+            capsLock = !capsLock
+            logic.setShift(capsLock)
+        } else if (capsLock) {
+            capsLock = false
+            logic.setShift(false)
+        } else {
+            logic.setShift(!logic.isShifted())
+        }
+        lastShiftTime = now
+    }
+
+    private fun handleGlobeShort() {
+        logic.commitPending()
+        screen = if (screen == Screen.UYGHUR) Screen.ENGLISH else Screen.UYGHUR
+        page = Page.LETTERS
+        capsLock = false
+        logic.setShift(false)
+        refreshRows()
+        showQuick()
+    }
+
+    private fun toggleScript() {
+        logic.commitPending()
+        scriptUly = !scriptUly
+        refreshRows()
+        showQuick()
+    }
+
+    private fun handleCharacterKey(key: KeyDef) {
+        if (page == Page.SYMBOLS || page == Page.NUMBERS) {
+            handleChar(key.output)
             return
         }
-        logic.typeLetter(raw)
+        if (screen == Screen.ENGLISH) {
+            val text = if (logic.isShifted() && key.upper != null) key.upper else key.output
+            currentInputConnection?.commitText(text, 1)
+            if (logic.isShifted() && !capsLock) logic.setShift(false)
+            return
+        }
+        // Uyghur letters
+        val text = if (store.fastUyghur && key.fastOutput != null && logic.script == InputLogic.Script.UEY) {
+            key.fastOutput
+        } else {
+            key.output
+        }
+        logic.typeLetter(text)
+        if (logic.isShifted() && !capsLock) logic.setShift(false)
     }
 
-    private fun textFor(key: KeyDef): String {
-        if (lang == Lang.UEY && store.fastUyghur && key.fastOutput != null) {
-            return key.fastOutput
+    private fun handleChar(text: String) {
+        if (text.length == 1 && text[0] in punctuation) {
+            logic.punctuation(text, text in sentenceEnd)
+        } else {
+            logic.commitRaw(text)
         }
-        return key.output
-    }
-
-    private fun cycleLanguage() {
-        lang = when (lang) {
-            Lang.UEY -> Lang.ULY
-            Lang.ULY -> Lang.EN
-            Lang.EN -> Lang.FR
-            Lang.FR -> Lang.UEY
-        }
-        page = Page.LETTERS
-        keyboard?.let { applyLanguage(it) }
-        logic.reset()
     }
 
     private fun onEnter() {
+        logic.commitPending()
         val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
-        logic.enter()
-        val connection = currentInputConnection ?: return
+        val conn = currentInputConnection ?: return
         if (action != null && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
-            connection.performEditorAction(action)
+            conn.performEditorAction(action)
         } else {
-            connection.commitText("\n", 1)
+            conn.commitText("\n", 1)
         }
     }
 
-    override fun inputConnection(): InputConnection? = currentInputConnection
-
-    override fun onCandidatesChanged(items: List<Candidate>) {
-        lastCandidates = items
-        if (panel == Panel.CANDIDATES) renderCandidates()
-    }
-
-    private fun renderCandidates() {
-        val bar = candidateBar ?: return
-        bar.removeAllViews()
-        candidateScroll?.visibility = if (lastCandidates.isEmpty()) View.GONE else View.VISIBLE
-        val color = AppTheme.palette(this, store.themeMode).text
-        for (item in lastCandidates) {
-            val view = TextView(this)
-            view.text = item.display
-            view.textSize = 18f
-            view.setTextColor(color)
-            view.setPadding(dp(12), dp(6), dp(12), dp(6))
-            view.setOnClickListener { logic.commitCandidate(item) }
-            bar.addView(view)
-        }
-    }
+    override fun inputConnection(): android.view.inputmethod.InputConnection? = currentInputConnection
 
     override fun onShiftChanged(shifted: Boolean) {
         keyboard?.shifted = shifted
+    }
+
+    override fun onCandidatesChanged(items: List<Candidate>) {
+        lastCandidates = items
+        if (!logic.hasComposing()) {
+            showQuick()
+            return
+        }
+        panel = Panel.CANDIDATES
+        renderCandidates()
+    }
+
+    private fun showQuick() {
+        quickScroll?.visibility = View.VISIBLE
+        candidateBox?.visibility = View.GONE
+        updateChips(AppTheme.palette(this, store.themeMode))
+    }
+
+    private fun renderCandidates() {
+        val row = candidateRow ?: return
+        quickScroll?.visibility = View.GONE
+        candidateBox?.visibility = View.VISIBLE
+        row.removeAllViews()
+        preeditView?.apply {
+            text = logic.currentRaw()
+            visibility = if (logic.currentRaw().isEmpty()) View.GONE else View.VISIBLE
+        }
+        val pal = AppTheme.palette(this, store.themeMode)
+        for ((index, item) in lastCandidates.withIndex()) {
+            val tv = TextView(this).apply {
+                text = item.display
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                setTextColor(if (index == 0) pal.accent else pal.text)
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                if (index == 0) background = pill(pal.chipBackground, dp(10).toFloat())
+                setOnClickListener { logic.commitCandidate(item) }
+            }
+            row.addView(tv)
+        }
+    }
+
+    private fun toggleClipboard() {
+        if (panel == Panel.CLIPBOARD) {
+            panel = Panel.CANDIDATES
+            if (logic.hasComposing()) renderCandidates() else showQuick()
+            return
+        }
+        panel = Panel.CLIPBOARD
+        renderClipboard()
+    }
+
+    private fun renderClipboard() {
+        val row = candidateRow ?: return
+        quickScroll?.visibility = View.GONE
+        candidateBox?.visibility = View.VISIBLE
+        row.removeAllViews()
+        val pal = AppTheme.palette(this, store.themeMode)
+        preeditView?.apply { text = getString(R.string.key_clipboard); setTextColor(pal.accent); visibility = View.VISIBLE }
+        if (clipHistory.isEmpty()) {
+            row.addView(TextView(this).apply { text = "—"; setTextColor(pal.text); setPadding(dp(12), dp(6), dp(12), dp(6)) })
+        } else {
+            for (clip in clipHistory) {
+                val tv = TextView(this).apply {
+                    text = clip.replace("\n", " ")
+                    maxLines = 1
+                    setTextColor(pal.text)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    setPadding(dp(12), dp(6), dp(12), dp(6))
+                    setOnClickListener {
+                        currentInputConnection?.commitText(clip, 1)
+                        panel = Panel.CANDIDATES
+                        showQuick()
+                    }
+                }
+                row.addView(tv)
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
     private fun setupClipboard() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         clipboardManager = cm
-        loadClipHistory()
+        val raw = getSharedPreferences("clip", Context.MODE_PRIVATE).getString("history", "") ?: ""
+        clipHistory.clear()
+        if (raw.isNotEmpty()) for (part in raw.split("\u0001")) if (part.isNotBlank()) clipHistory.addLast(part)
         cm.addPrimaryClipChangedListener {
             val clip = cm.primaryClip
             if (clip != null && clip.itemCount > 0) {
                 val text = clip.getItemAt(0).coerceToText(this).toString()
-                if (text.isNotBlank()) addClip(text)
-            }
-        }
-    }
-
-    private fun loadClipHistory() {
-        val raw = getSharedPreferences("clip", Context.MODE_PRIVATE).getString("history", "") ?: ""
-        clipHistory.clear()
-        if (raw.isNotEmpty()) {
-            for (part in raw.split("\u0001")) if (part.isNotBlank()) clipHistory.addLast(part)
-        }
-    }
-
-    private fun addClip(text: String) {
-        clipHistory.remove(text)
-        clipHistory.addFirst(text)
-        while (clipHistory.size > 20) clipHistory.removeLast()
-        getSharedPreferences("clip", Context.MODE_PRIVATE).edit()
-            .putString("history", clipHistory.joinToString("\u0001")).apply()
-    }
-
-    private fun togglePanel(target: Panel) {
-        panel = if (panel == target) Panel.CANDIDATES else target
-        renderPanel()
-    }
-
-    private fun renderPanel() {
-        val bar = candidateBar ?: return
-        val color = AppTheme.palette(this, store.themeMode).text
-        bar.removeAllViews()
-        when (panel) {
-            Panel.CANDIDATES -> renderCandidates()
-            Panel.CLIPBOARD -> {
-                candidateScroll?.visibility = View.VISIBLE
-                if (clipHistory.isEmpty()) {
-                    bar.addView(labelView("\u2014", color))
-                } else {
-                    for (clip in clipHistory) {
-                        val tv = labelView(clip.replace("\n", " "), color)
-                        tv.maxLines = 1
-                        tv.setOnClickListener { pasteText(clip) }
-                        bar.addView(tv)
-                    }
+                if (text.isNotBlank()) {
+                    clipHistory.remove(text)
+                    clipHistory.addFirst(text)
+                    while (clipHistory.size > 20) clipHistory.removeLast()
+                    getSharedPreferences("clip", Context.MODE_PRIVATE).edit()
+                        .putString("history", clipHistory.joinToString("\u0001")).apply()
                 }
             }
-            Panel.EDIT -> {
-                candidateScroll?.visibility = View.VISIBLE
-                bar.addView(toolButton("\u2190") { sendKey(KeyEvent.KEYCODE_DPAD_LEFT) })
-                bar.addView(toolButton("\u2192") { sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) })
-                bar.addView(toolButton("Copy") { contextAction(android.R.id.copy) })
-                bar.addView(toolButton("Cut") { contextAction(android.R.id.cut) })
-                bar.addView(toolButton("Paste") { contextAction(android.R.id.paste) })
-                bar.addView(toolButton("All") { contextAction(android.R.id.selectAll) })
-            }
         }
     }
 
-    private fun pasteText(text: String) {
-        currentInputConnection?.commitText(text, 1)
-        panel = Panel.CANDIDATES
-        renderPanel()
-    }
-
-    private fun contextAction(id: Int) {
-        currentInputConnection?.performContextMenuAction(id)
-    }
-
-    private fun sendKey(keyCode: Int) {
-        val conn = currentInputConnection ?: return
-        conn.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-        conn.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-    }
-
-    private fun labelView(text: String, color: Int): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 16f
-        setTextColor(color)
-        setPadding(dp(12), dp(6), dp(12), dp(6))
-    }
-
-    private fun toolButton(text: String, onClick: () -> Unit): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 18f
-        setTextColor(AppTheme.palette(this@UyghurImeService, store.themeMode).text)
-        setPadding(dp(10), dp(6), dp(10), dp(6))
+    private fun makeChip(pal: Palette, onClick: () -> Unit): TextView = TextView(this).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTextColor(pal.text)
+        setPadding(dp(12), dp(5), dp(12), dp(5))
         setOnClickListener { onClick() }
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun chipLp(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+    ).apply { marginEnd = dp(8) }
+
+    private fun pill(color: Int, radius: Float): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = radius }
 
     @Suppress("DEPRECATION")
     private fun feedback() {
         if (store.vibrate) {
-            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            if (vibrator != null) {
+            val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            if (v != null) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(18, VibrationEffect.DEFAULT_AMPLITUDE))
+                    v.vibrate(VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE))
                 } else {
-                    vibrator.vibrate(18)
+                    v.vibrate(10L)
                 }
             }
         }
         if (store.sound) {
-            val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            audio?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+            (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.playSoundEffect(AudioManager.FX_KEY_CLICK, 0.5f)
         }
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

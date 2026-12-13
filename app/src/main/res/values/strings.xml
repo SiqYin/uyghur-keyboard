@@ -33,4 +33,5 @@
     <string name="key_shift">Shift</string>
     <string name="key_symbols">Symbols</string>
     <string name="key_letters">Letters</string>
+    <string name="key_clipboard">Clipboard</string>
 </resources>

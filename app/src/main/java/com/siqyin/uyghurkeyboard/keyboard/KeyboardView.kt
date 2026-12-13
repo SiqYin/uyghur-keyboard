@@ -13,8 +13,12 @@ import android.view.View
 import com.siqyin.uyghurkeyboard.ui.Palette
 
 /**
- * Self-drawn keyboard. Layout data comes from [KeyboardLayouts].
- * Arabic shaping is left to the system: keys draw isolated forms, commit base letters.
+ * Self-drawn keyboard. Labels come from KeyboardLayouts; Arabic shaping is left to the system.
+ *
+ * The view is forced LTR so it never mirrors under an RTL (Uyghur) system — only the app's
+ * settings screen mirrors. Shift has a filled/outline visual and drives upper-case labels
+ * (including Uyghur Latin variants ë/ö/ü). Long-press yields a key popup or is delegated to
+ * the IME (e.g. globe long-press opens the system keyboard picker).
  */
 class KeyboardView @JvmOverloads constructor(
     context: Context,
@@ -22,23 +26,41 @@ class KeyboardView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     interface Listener {
-        fun onKey(key: KeyDef)
+        fun onKeyTap(key: KeyDef)
+        fun onKeyLongPress(key: KeyDef): Boolean
     }
 
     var listener: Listener? = null
+
     var palette: Palette = Palette.light()
-    var fastUyghur: Boolean = true
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     var shifted: Boolean = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var capsLock: Boolean = false
 
     var typeface: Typeface = Typeface.DEFAULT
         set(value) {
             field = value
-            textPaint.typeface = value
+            keyPaint.typeface = value
             invalidate()
         }
 
+    /** Localised labels for special keys (e.g. space), keyed by KeyDef code. */
+    var labelOverrides: Map<Int, String> = emptyMap()
+        set(value) {
+            field = value
+            invalidate()
+        }
 
-    var rows: List<List<KeyDef>> = KeyboardLayouts.UEY
+    var rows: List<List<KeyDef>> = emptyList()
         set(value) {
             field = value
             pressedKey = null
@@ -47,7 +69,7 @@ class KeyboardView @JvmOverloads constructor(
         }
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT
     }
@@ -59,15 +81,19 @@ class KeyboardView @JvmOverloads constructor(
 
     private val handler = Handler(Looper.getMainLooper())
     private val gap = dp(4f)
-    private val rowHeight = dp(50f)
+    private val rowHeight = dp(52f)
     private val sidePadding = dp(4f)
-    private val corner = dp(8f)
+    private val corner = dp(9f)
+
+    init {
+        layoutDirection = LAYOUT_DIRECTION_LTR
+    }
 
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
-        val wanted = (rowHeight * rows.size + gap * (rows.size + 1)).toInt()
+        val wanted = (rowHeight * rows.size + gap * (rows.size + 1)).toInt().coerceAtLeast(1)
         val height = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
             MeasureSpec.getSize(heightMeasureSpec)
         } else {
@@ -79,36 +105,47 @@ class KeyboardView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         layoutKeys(width)
-
         fillPaint.color = palette.background
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fillPaint)
-        textPaint.typeface = typeface
+        keyPaint.typeface = typeface
 
         for ((key, rect) in keyRects) {
-            val special = !key.isText
+            val shiftOn = key.code == KeyDef.CODE_SHIFT && shifted
             fillPaint.color = when {
                 key == pressedKey -> palette.keyPressed
-                special -> palette.specialKey
+                key.code == KeyDef.CODE_ENTER -> palette.accent
+                shiftOn -> palette.accent
+                !key.isText -> palette.specialKey
                 else -> palette.key
             }
             canvas.drawRoundRect(rect, corner, corner, fillPaint)
 
-            textPaint.color = if (special) palette.accent else palette.text
+            keyPaint.color = when {
+                key.code == KeyDef.CODE_ENTER -> palette.accentOnSurface
+                shiftOn -> palette.accentOnSurface
+                !key.isText -> palette.accent
+                else -> palette.text
+            }
             val label = displayLabel(key)
-            textPaint.textSize = if (label.length > 2) dp(14f) else dp(22f)
-            val baseline = rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f
-            canvas.drawText(label, rect.centerX(), baseline, textPaint)
+            keyPaint.textSize = when {
+                label.length >= 4 -> dp(14f)
+                label.length >= 2 -> dp(17f)
+                else -> dp(22f)
+            }
+            val baseline = rect.centerY() - (keyPaint.descent() + keyPaint.ascent()) / 2f
+            canvas.drawText(label, rect.centerX(), baseline, keyPaint)
         }
     }
 
     private fun displayLabel(key: KeyDef): String {
-        if (!key.isText) return key.label
-        if (shifted && key.label.length == 1 && key.label[0] in 'a'..'z') {
-            return key.label.uppercase()
-        }
-        // Fast Uyghur: show the hamza form as the small hint on the key.
-        if (fastUyghur && key.fastOutput != null && key.code == null) {
+        if (!key.isText) {
+            val c = key.code
+            if (c != null && labelOverrides.containsKey(c)) return labelOverrides.getValue(c)
             return key.label
+        }
+        if (shifted) {
+            key.upper?.let { return it }
+            if (key.label.length == 1 && key.label[0] in 'a'..'z') return key.label.uppercase()
         }
         return key.label
     }
@@ -140,28 +177,25 @@ class KeyboardView @JvmOverloads constructor(
 
     private val longPressAction = Runnable {
         val key = pressedKey ?: return@Runnable
-        val popup = popupFor(key)
-        if (popup != null) {
-            longPressFired = true
-            listener?.onKey(KeyDef.text(popup))
+        val consumed = if (key.popup != null) {
+            listener?.onKeyTap(KeyDef.text(key.popup))
+            true
+        } else {
+            listener?.onKeyLongPress(key) ?: false
         }
-    }
-
-    private fun popupFor(key: KeyDef): String? {
-        if (!key.isText) return null
-        return key.popup
+        if (consumed) longPressFired = true
     }
 
     private fun startRepeat(key: KeyDef) {
         if (key.code != KeyDef.CODE_DELETE) return
         val runnable = object : Runnable {
             override fun run() {
-                listener?.onKey(key)
-                handler.postDelayed(this, 80L)
+                listener?.onKeyTap(key)
+                handler.postDelayed(this, 75L)
             }
         }
         repeatRunnable = runnable
-        handler.postDelayed(runnable, 400L)
+        handler.postDelayed(runnable, 380L)
     }
 
     private fun stopRepeat() {
@@ -175,33 +209,30 @@ class KeyboardView @JvmOverloads constructor(
                 val key = findKey(event.x, event.y) ?: return false
                 pressedKey = key
                 longPressFired = false
-                handler.postDelayed(longPressAction, 480L)
+                handler.postDelayed(longPressAction, 460L)
                 startRepeat(key)
                 invalidate()
                 return true
             }
-
             MotionEvent.ACTION_MOVE -> {
                 val key = findKey(event.x, event.y)
                 if (key != pressedKey) {
+                    handler.removeCallbacks(longPressAction)
+                    stopRepeat()
                     pressedKey = key
                     invalidate()
                 }
                 return true
             }
-
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(longPressAction)
                 stopRepeat()
                 val key = pressedKey
                 pressedKey = null
                 invalidate()
-                if (key != null && !longPressFired) {
-                    listener?.onKey(key)
-                }
+                if (key != null && !longPressFired) listener?.onKeyTap(key)
                 return true
             }
-
             MotionEvent.ACTION_CANCEL -> {
                 handler.removeCallbacks(longPressAction)
                 stopRepeat()

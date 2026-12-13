@@ -2,6 +2,7 @@ package com.siqyin.uyghurkeyboard.keyboard
 
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_ABC
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_DELETE
+import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_EMOJI
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_ENTER
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_LANG
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_NUMBERS
@@ -12,12 +13,17 @@ import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_SYMBOLS
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef.Companion.CODE_ZWNJ
 
 /**
- * Layout data mirroring the real Badam layout facts (structure only, not copied files).
+ * Layout data (structure only). Every page has the SAME number of rows (4) so the keyboard
+ * height never jumps when switching letters <-> symbols <-> numbers.
  *
- * UEY: three letter rows of 11 / 11 / 10 keys plus a function row.
- * ULY: QWERTY three rows plus a function row, independent from UEY.
+ * The space key uses a neutral placeholder label; the IME localises it via a label override
+ * (no Chinese text is hard-coded here).
  */
 object KeyboardLayouts {
+
+    private fun spaceKey(weight: Float = 3.0f) = KeyDef.special("\u2423", CODE_SPACE, weight)
+    private fun globeKey(weight: Float = 1.2f) = KeyDef.special("\uD83C\uDF10", CODE_LANG, weight)
+    private fun emojiKey(weight: Float = 1.0f) = KeyDef.special("\uD83D\uDE00", CODE_EMOJI, weight)
 
     val UEY: List<List<KeyDef>> = listOf(
         listOf(
@@ -34,160 +40,159 @@ object KeyboardLayouts {
             KeyDef.text("ژ", popup = "@"),
         ),
         listOf(
-            KeyDef.text("ھ"),
-            KeyDef.text("س"),
-            KeyDef.text("د"),
-            KeyDef.text("ا", fastOutput = "ئا"),
-            KeyDef.text("ە", fastOutput = "ئە"),
-            KeyDef.text("ى", fastOutput = "ئى"),
-            KeyDef.text("ق"),
-            KeyDef.text("ك"),
-            KeyDef.text("ل"),
-            KeyDef.text("ف"),
-            KeyDef.text("گ"),
+            KeyDef.text("ھ"), KeyDef.text("س"), KeyDef.text("د"),
+            KeyDef.text("ا", fastOutput = "ئا"), KeyDef.text("ە", fastOutput = "ئە"),
+            KeyDef.text("ى", fastOutput = "ئى"), KeyDef.text("ق"), KeyDef.text("ك"),
+            KeyDef.text("ل"), KeyDef.text("ف"), KeyDef.text("گ"),
         ),
         listOf(
-            KeyDef.text("ز"),
-            KeyDef.text("ش"),
-            KeyDef.text("غ"),
-            KeyDef.text("ۈ", fastOutput = "ئۈ"),
-            KeyDef.text("ب"),
-            KeyDef.text("ن"),
-            KeyDef.text("م"),
-            KeyDef.text("خ"),
-            KeyDef.text("ج"),
+            KeyDef.special("⇧", CODE_SHIFT, 1.3f),
+            KeyDef.text("ز"), KeyDef.text("ش"), KeyDef.text("غ"),
+            KeyDef.text("ۈ", fastOutput = "ئۈ"), KeyDef.text("ب"), KeyDef.text("ن"),
+            KeyDef.text("م"), KeyDef.text("خ"), KeyDef.text("ج"),
             KeyDef.text("ۆ", fastOutput = "ئۆ"),
-            KeyDef.special("⌫", CODE_DELETE),
+            KeyDef.special("⌫", CODE_DELETE, 1.3f),
         ),
         listOf(
-            KeyDef.special("،", CODE_SYMBOL_COMMA, 1.2f),
-            KeyDef.special("123", CODE_NUMBERS, 1.2f),
-            KeyDef.special("空格", CODE_SPACE, 3.0f),
-            KeyDef.text("ئ"),
-            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
-            KeyDef.special("↵", CODE_ENTER, 1.2f),
+            KeyDef.special("،", CODE_SYMBOL_COMMA, 1.1f),
+            KeyDef.special("123", CODE_NUMBERS, 1.1f),
+            emojiKey(),
+            spaceKey(),
+            globeKey(),
+            KeyDef.special("↵", CODE_ENTER, 1.3f),
         ),
     )
 
     val ULY: List<List<KeyDef>> = listOf(
         listOf(
-            KeyDef.text("q", popup = "1"),
-            KeyDef.text("w", popup = "2"),
-            KeyDef.text("e", popup = "3"),
-            KeyDef.text("r", popup = "4"),
-            KeyDef.text("t", popup = "5"),
-            KeyDef.text("y", popup = "6"),
-            KeyDef.text("u", popup = "7"),
-            KeyDef.text("i", popup = "8"),
-            KeyDef.text("o", popup = "9"),
-            KeyDef.text("p", popup = "0"),
-            KeyDef.text("ë", popup = "@"),
+            KeyDef.text("q", popup = "1", upper = "Q"),
+            KeyDef.text("w", popup = "2", upper = "W"),
+            KeyDef.text("e", popup = "3", upper = "E"),
+            KeyDef.text("r", popup = "4", upper = "R"),
+            KeyDef.text("t", popup = "5", upper = "T"),
+            KeyDef.text("y", popup = "6", upper = "Y"),
+            KeyDef.text("u", popup = "7", upper = "U"),
+            KeyDef.text("i", popup = "8", upper = "I"),
+            KeyDef.text("o", popup = "9", upper = "O"),
+            KeyDef.text("p", popup = "0", upper = "P"),
+            KeyDef.text("ë", popup = "@", upper = "Ë"),
         ),
         listOf(
-            KeyDef.text("a"),
-            KeyDef.text("s"),
-            KeyDef.text("d"),
-            KeyDef.text("f"),
-            KeyDef.text("g"),
-            KeyDef.text("h"),
-            KeyDef.text("j"),
-            KeyDef.text("k"),
-            KeyDef.text("l"),
-            KeyDef.text("ö"),
+            KeyDef.text("a", upper = "A"), KeyDef.text("s", upper = "S"), KeyDef.text("d", upper = "D"),
+            KeyDef.text("f", upper = "F"), KeyDef.text("g", upper = "G"), KeyDef.text("h", upper = "H"),
+            KeyDef.text("j", upper = "J"), KeyDef.text("k", upper = "K"), KeyDef.text("l", upper = "L"),
+            KeyDef.text("ö", upper = "Ö"),
         ),
         listOf(
-            KeyDef.special("⇧", CODE_SHIFT),
-            KeyDef.text("z"),
-            KeyDef.text("x"),
-            KeyDef.text("c"),
-            KeyDef.text("v"),
-            KeyDef.text("b"),
-            KeyDef.text("n"),
-            KeyDef.text("m"),
-            KeyDef.text("ü"),
-            KeyDef.special("⌫", CODE_DELETE),
+            KeyDef.special("⇧", CODE_SHIFT, 1.3f),
+            KeyDef.text("z", upper = "Z"), KeyDef.text("x", upper = "X"), KeyDef.text("c", upper = "C"),
+            KeyDef.text("v", upper = "V"), KeyDef.text("b", upper = "B"), KeyDef.text("n", upper = "N"),
+            KeyDef.text("m", upper = "M"), KeyDef.text("ü", upper = "Ü"),
+            KeyDef.special("⌫", CODE_DELETE, 1.3f),
         ),
         listOf(
-            KeyDef.special("@?!", CODE_SYMBOLS, 1.2f),
-            KeyDef.special("123", CODE_NUMBERS, 1.2f),
+            KeyDef.special("@?!", CODE_SYMBOLS, 1.1f),
+            KeyDef.special("123", CODE_NUMBERS, 1.1f),
+            emojiKey(),
             KeyDef.text(",", popup = "…"),
-            KeyDef.special("空格", CODE_SPACE, 3.0f),
-            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
-            KeyDef.text("."),
-            KeyDef.special("↵", CODE_ENTER, 1.2f),
+            spaceKey(2.6f),
+            globeKey(),
+            KeyDef.special("↵", CODE_ENTER, 1.3f),
         ),
     )
 
-    /** Symbol page matching the punctuation panel: two rows of nine, then a function row. */
-    val SYMBOLS: List<List<KeyDef>> = listOf(
-        listOf("،", "؛", "؟", "۔", "*", "#", "(", ")", "《").map { KeyDef.text(it) },
-        listOf("~", "@", "…", "?", "!", ";", ":", "+", "=").map { KeyDef.text(it) },
+    val EN: List<List<KeyDef>> = listOf(
         listOf(
-            KeyDef.special("123", CODE_NUMBERS, 1.2f),
-            KeyDef.special("ZWNJ", CODE_ZWNJ, 1.4f),
-            KeyDef.special("空格", CODE_SPACE, 3.0f),
-            KeyDef.special("字母", CODE_ABC, 1.4f),
-            KeyDef.special("↵", CODE_ENTER, 1.2f),
+            KeyDef.text("q", upper = "Q"), KeyDef.text("w", upper = "W"), KeyDef.text("e", upper = "E"),
+            KeyDef.text("r", upper = "R"), KeyDef.text("t", upper = "T"), KeyDef.text("y", upper = "Y"),
+            KeyDef.text("u", upper = "U"), KeyDef.text("i", upper = "I"), KeyDef.text("o", upper = "O"),
+            KeyDef.text("p", upper = "P"),
+        ),
+        listOf(
+            KeyDef.text("a", upper = "A"), KeyDef.text("s", upper = "S"), KeyDef.text("d", upper = "D"),
+            KeyDef.text("f", upper = "F"), KeyDef.text("g", upper = "G"), KeyDef.text("h", upper = "H"),
+            KeyDef.text("j", upper = "J"), KeyDef.text("k", upper = "K"), KeyDef.text("l", upper = "L"),
+        ),
+        listOf(
+            KeyDef.special("⇧", CODE_SHIFT, 1.3f),
+            KeyDef.text("z", upper = "Z"), KeyDef.text("x", upper = "X"), KeyDef.text("c", upper = "C"),
+            KeyDef.text("v", upper = "V"), KeyDef.text("b", upper = "B"), KeyDef.text("n", upper = "N"),
+            KeyDef.text("m", upper = "M"),
+            KeyDef.special("⌫", CODE_DELETE, 1.3f),
+        ),
+        listOf(
+            KeyDef.special("@?!", CODE_SYMBOLS, 1.1f),
+            KeyDef.special("123", CODE_NUMBERS, 1.1f),
+            emojiKey(),
+            KeyDef.text(",", popup = "…"),
+            spaceKey(2.6f),
+            KeyDef.text(".", upper = ">"),
+            globeKey(),
+            KeyDef.special("↵", CODE_ENTER, 1.3f),
         ),
     )
 
-    /** Number page shared by both layouts. */
+    val FR: List<List<KeyDef>> = listOf(
+        listOf(
+            KeyDef.text("a", popup = "à", upper = "A"), KeyDef.text("z", upper = "Z"),
+            KeyDef.text("e", popup = "é", upper = "E"), KeyDef.text("r", upper = "R"),
+            KeyDef.text("t", upper = "T"), KeyDef.text("y", upper = "Y"),
+            KeyDef.text("u", popup = "ù", upper = "U"), KeyDef.text("i", popup = "î", upper = "I"),
+            KeyDef.text("o", popup = "ô", upper = "O"), KeyDef.text("p", upper = "P"),
+        ),
+        listOf(
+            KeyDef.text("q", upper = "Q"), KeyDef.text("s", upper = "S"), KeyDef.text("d", upper = "D"),
+            KeyDef.text("f", upper = "F"), KeyDef.text("g", upper = "G"), KeyDef.text("h", upper = "H"),
+            KeyDef.text("j", upper = "J"), KeyDef.text("k", upper = "K"), KeyDef.text("l", upper = "L"),
+            KeyDef.text("m", upper = "M"),
+        ),
+        listOf(
+            KeyDef.special("⇧", CODE_SHIFT, 1.3f),
+            KeyDef.text("w", upper = "W"), KeyDef.text("x", upper = "X"),
+            KeyDef.text("c", popup = "ç", upper = "C"), KeyDef.text("v", upper = "V"),
+            KeyDef.text("b", upper = "B"), KeyDef.text("n", upper = "N"),
+            KeyDef.text("'", upper = "\""),
+            KeyDef.special("⌫", CODE_DELETE, 1.3f),
+        ),
+        listOf(
+            KeyDef.special("@?!", CODE_SYMBOLS, 1.1f),
+            KeyDef.special("123", CODE_NUMBERS, 1.1f),
+            emojiKey(),
+            KeyDef.text(",", popup = "…"),
+            spaceKey(2.6f),
+            KeyDef.text(".", upper = ">"),
+            globeKey(),
+            KeyDef.special("↵", CODE_ENTER, 1.3f),
+        ),
+    )
+
+    /** Symbol page — 4 rows to match the letter pages (no height jump). */
+    val SYMBOLS: List<List<KeyDef>> = listOf(
+        listOf("،", "؛", "؟", "۔", "*", "#", "(", ")").map { KeyDef.text(it) },
+        listOf("《", "》", "~", "@", "…", "?", "!", ";", ":").map { KeyDef.text(it) },
+        listOf("+", "=", "%", "&", "\"", "'", "/", "\\").map { KeyDef.text(it) },
+        listOf(
+            KeyDef.special("123", CODE_NUMBERS, 1.1f),
+            emojiKey(),
+            spaceKey(2.8f),
+            KeyDef.special("ABC", CODE_ABC, 1.2f),
+            globeKey(),
+            KeyDef.special("↵", CODE_ENTER, 1.3f),
+        ),
+    )
+
+    /** Number page — 4 rows to match the letter pages. */
     val NUMBERS: List<List<KeyDef>> = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").map { KeyDef.text(it) },
         listOf(".", ",", ":", ";", "?", "!", "@", "#", "%", "&").map { KeyDef.text(it) },
+        listOf("+", "-", "*", "/", "=", "(", ")", "[", "]", "<", ">").map { KeyDef.text(it) },
         listOf(
-            KeyDef.special("符号", CODE_SYMBOLS, 1.4f),
-            KeyDef.special("空格", CODE_SPACE, 3.0f),
-            KeyDef.special("字母", CODE_ABC, 1.4f),
-            KeyDef.special("↵", CODE_ENTER, 1.4f),
-        ),
-    )
-
-    /** English QWERTY keyboard. */
-    val EN: List<List<KeyDef>> = listOf(
-        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p").map { KeyDef.text(it) },
-        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l").map { KeyDef.text(it) },
-        listOf(
-            KeyDef.special("⇧", CODE_SHIFT),
-            KeyDef.text("z"), KeyDef.text("x"), KeyDef.text("c"), KeyDef.text("v"),
-            KeyDef.text("b"), KeyDef.text("n"), KeyDef.text("m"),
-            KeyDef.special("⌫", CODE_DELETE),
-        ),
-        listOf(
-            KeyDef.special("@?!", CODE_SYMBOLS, 1.2f),
-            KeyDef.special("123", CODE_NUMBERS, 1.2f),
-            KeyDef.special("空格", CODE_SPACE, 3.0f),
-            KeyDef.text("."),
-            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
-            KeyDef.special("↵", CODE_ENTER, 1.2f),
-        ),
-    )
-
-    /** French AZERTY keyboard with accent popups. */
-    val FR: List<List<KeyDef>> = listOf(
-        listOf(
-            KeyDef.text("a", popup = "à"), KeyDef.text("z"), KeyDef.text("e", popup = "é"),
-            KeyDef.text("r"), KeyDef.text("t"), KeyDef.text("y"), KeyDef.text("u", popup = "ù"),
-            KeyDef.text("i", popup = "î"), KeyDef.text("o", popup = "ô"), KeyDef.text("p"),
-        ),
-        listOf(
-            KeyDef.text("q"), KeyDef.text("s"), KeyDef.text("d"), KeyDef.text("f"),
-            KeyDef.text("g"), KeyDef.text("h"), KeyDef.text("j"), KeyDef.text("k"),
-            KeyDef.text("l"), KeyDef.text("m"),
-        ),
-        listOf(
-            KeyDef.special("⇧", CODE_SHIFT),
-            KeyDef.text("w"), KeyDef.text("x"), KeyDef.text("c", popup = "ç"),
-            KeyDef.text("v"), KeyDef.text("b"), KeyDef.text("n"),
-            KeyDef.text("'"), KeyDef.special("⌫", CODE_DELETE),
-        ),
-        listOf(
-            KeyDef.special("@?!", CODE_SYMBOLS, 1.2f),
-            KeyDef.special("123", CODE_NUMBERS, 1.2f),
-            KeyDef.special("空格", CODE_SPACE, 3.0f),
-            KeyDef.text(","),
-            KeyDef.special("UG/UL", CODE_LANG, 1.2f),
-            KeyDef.special("↵", CODE_ENTER, 1.2f),
+            KeyDef.special("!@#", CODE_SYMBOLS, 1.1f),
+            emojiKey(),
+            spaceKey(2.8f),
+            KeyDef.special("ABC", CODE_ABC, 1.2f),
+            globeKey(),
+            KeyDef.special("↵", CODE_ENTER, 1.3f),
         ),
     )
 }
