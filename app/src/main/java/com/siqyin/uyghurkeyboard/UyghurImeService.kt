@@ -22,6 +22,8 @@ import com.siqyin.uyghurkeyboard.keyboard.KeyDef
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardLayouts
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardView
 import com.siqyin.uyghurkeyboard.settings.SettingsStore
+import com.siqyin.uyghurkeyboard.ui.AppTheme
+import com.siqyin.uyghurkeyboard.ui.AppTheme
 import com.siqyin.uyghurkeyboard.ui.Fonts
 import com.siqyin.uyghurkeyboard.ui.Palette
 
@@ -38,6 +40,8 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     private var keyboard: KeyboardView? = null
     private var candidateBar: LinearLayout? = null
     private var candidateScroll: HorizontalScrollView? = null
+    private var rootView: LinearLayout? = null
+    private var rootView: LinearLayout? = null
 
     private var lang = Lang.UEY
     private var page = Page.LETTERS
@@ -60,8 +64,10 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     override fun onCreateInputView(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Palette.of(store.theme).background)
+            setBackgroundColor(AppTheme.palette(this@UyghurImeService, store.themeMode).background)
         }
+        rootView = root
+        rootView = root
 
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -82,7 +88,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
         val view = KeyboardView(this)
         view.listener = this
-        view.palette = Palette.of(store.theme)
+        view.palette = AppTheme.palette(this, store.themeMode)
         view.fastUyghur = store.fastUyghur
         view.typeface = Fonts.load(this, store.font)
         keyboard = view
@@ -110,7 +116,10 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic.autoCorrect = store.autoCorrect
         logic.rememberWords = store.rememberWords
         val view = keyboard ?: return
-        view.palette = Palette.of(store.theme)
+        val pal = AppTheme.palette(this, store.themeMode)
+        view.palette = pal
+        view.invalidate()
+        rootView?.setBackgroundColor(pal.background)
         view.fastUyghur = store.fastUyghur
         view.typeface = Fonts.load(this, store.font)
         page = Page.LETTERS
@@ -232,7 +241,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         val bar = candidateBar ?: return
         bar.removeAllViews()
         candidateScroll?.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
-        val color = Palette.of(store.theme).text
+        val color = AppTheme.palette(this, store.themeMode).text
         for (item in items) {
             val view = TextView(this)
             view.text = item.display

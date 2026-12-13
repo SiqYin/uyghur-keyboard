@@ -10,6 +10,7 @@ import android.widget.Switch
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.siqyin.uyghurkeyboard.R
+import com.siqyin.uyghurkeyboard.ui.AppTheme
 import com.siqyin.uyghurkeyboard.ui.Fonts
 
 class SettingsActivity : AppCompatActivity() {
@@ -18,20 +19,25 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_settings)
         store = SettingsStore(this)
+        AppTheme.apply(store.themeMode)
+        setContentView(R.layout.activity_settings)
 
         val themeSpinner = findViewById<Spinner>(R.id.spTheme)
         val layouts = listOf(
+            getString(R.string.settings_theme_system),
             getString(R.string.settings_theme_light),
             getString(R.string.settings_theme_dark),
-            getString(R.string.settings_theme_eyecare),
         )
-        val themeValues = listOf("light", "dark", "eyecare")
+        val themeValues = listOf("system", "light", "dark")
         themeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, layouts)
-        themeSpinner.setSelection(themeValues.indexOf(store.theme).coerceAtLeast(0))
+        themeSpinner.setSelection(themeValues.indexOf(store.themeMode).coerceAtLeast(0))
         themeSpinner.onItemSelectedListener = SimpleItemSelected { position ->
-            store.theme = themeValues.getOrElse(position) { "light" }
+            val mode = themeValues.getOrElse(position) { "system" }
+            if (mode != store.themeMode) {
+                store.themeMode = mode
+                AppTheme.apply(mode)
+            }
         }
 
         val fontSpinner = findViewById<Spinner>(R.id.spFont)

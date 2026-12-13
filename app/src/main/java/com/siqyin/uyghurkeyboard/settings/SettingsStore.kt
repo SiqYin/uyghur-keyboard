@@ -13,6 +13,13 @@ class SettingsStore(context: Context) {
             prefs.edit().putString("theme", value).apply()
         }
 
+    /** Appearance mode: "system" (follow system, default), "light" or "dark". */
+    var themeMode: String
+        get() = prefs.getString("theme_mode", "system") ?: "system"
+        set(value) {
+            prefs.edit().putString("theme_mode", value).apply()
+        }
+
     var defaultLayout: String
         get() = prefs.getString("default_layout", "uey") ?: "uey"
         set(value) {
