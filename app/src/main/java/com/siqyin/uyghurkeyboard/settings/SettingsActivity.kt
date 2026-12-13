@@ -23,6 +23,14 @@ class SettingsActivity : AppCompatActivity() {
         AppTheme.apply(store.themeMode)
         setContentView(R.layout.activity_settings)
 
+        // Uyghur (rtl) mirrors the settings UI; the keyboard view is self-drawn and is
+        // intentionally NOT mirrored, so this only affects the settings screen.
+        @Suppress("DEPRECATION")
+        val langCode = resources.configuration.locale?.language ?: "en"
+        if (langCode == "ug") {
+            window.decorView.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
+        }
+
         val themeSpinner = findViewById<Spinner>(R.id.spTheme)
         val layouts = listOf(
             getString(R.string.settings_theme_system),

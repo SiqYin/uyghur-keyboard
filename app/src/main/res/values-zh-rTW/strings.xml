@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Anar 鍵盤</string>
+
+    <string name="settings_title">Anar 鍵盤設定</string>
+    <string name="settings_theme">主題</string>
+    <string name="settings_theme_light">淺色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_theme_eyecare">護眼</string>
+    <string name="settings_theme_system">跟隨系統</string>
+    <string name="settings_height">鍵盤高度</string>
+    <string name="settings_vibrate">按鍵震動</string>
+    <string name="settings_sound">按鍵音</string>
+    <string name="settings_default_layout">預設鍵盤</string>
+    <string name="settings_layout_uey">傳統維文（UEY）</string>
+    <string name="settings_layout_uly">拉丁維文（ULY）</string>
+    <string name="settings_transliterate">快速維語（元音自動加 ئ）</string>
+    <string name="settings_auto_space">自動空格</string>
+    <string name="settings_auto_capitalize">自動首字母大寫（含 ë/ö/ü 變體）</string>
+    <string name="settings_auto_correct">自動糾錯（拼寫糾正）</string>
+    <string name="settings_number_row">顯示數字列</string>
+    <string name="settings_remember_words">輸入記憶（記住我輸入的詞）</string>
+    <string name="settings_font">字型</string>
+    <string name="settings_font_system">系統字型</string>
+    <string name="settings_clear_user_dict">清空使用者詞庫</string>
+    <string name="settings_clear_done">已清空</string>
+    <string name="settings_enable_hint">請在系統設定 → 語言與輸入法 → 鍵盤 中啟用並切換本輸入法。</string>
+    <string name="settings_open_ime_settings">開啟輸入法設定</string>
+
+    <string name="subtype_uyghur">維吾爾語</string>
+    <string name="key_space">空白鍵</string>
+    <string name="key_enter">換行</string>
+    <string name="key_delete">刪除</string>
+    <string name="key_shift">大寫</string>
+    <string name="key_symbols">符號</string>
+    <string name="key_letters">字母</string>
+</resources>

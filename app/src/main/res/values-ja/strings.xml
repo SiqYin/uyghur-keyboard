@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Anar キーボード</string>
+
+    <string name="settings_title">Anar キーボード設定</string>
+    <string name="settings_theme">テーマ</string>
+    <string name="settings_theme_light">ライト</string>
+    <string name="settings_theme_dark">ダーク</string>
+    <string name="settings_theme_eyecare">目に優しい</string>
+    <string name="settings_theme_system">システムに従う</string>
+    <string name="settings_height">キーボードの高さ</string>
+    <string name="settings_vibrate">キー振動</string>
+    <string name="settings_sound">キー音</string>
+    <string name="settings_default_layout">既定のキーボード</string>
+    <string name="settings_layout_uey">伝統ウイグル文字（UEY）</string>
+    <string name="settings_layout_uly">ラテンウイグル文字（ULY）</string>
+    <string name="settings_transliterate">高速ウイグル語（ئ を自動付加）</string>
+    <string name="settings_auto_space">自動スペース</string>
+    <string name="settings_auto_capitalize">自動大文字化（ë/ö/ü 含む）</string>
+    <string name="settings_auto_correct">自動修正（スペル）</string>
+    <string name="settings_number_row">数字行を表示</string>
+    <string name="settings_remember_words">入力記憶（入力した単語を記憶）</string>
+    <string name="settings_font">フォント</string>
+    <string name="settings_font_system">システムフォント</string>
+    <string name="settings_clear_user_dict">ユーザー辞書を消去</string>
+    <string name="settings_clear_done">消去しました</string>
+    <string name="settings_enable_hint">設定 → システム → 言語と入力 → キーボード で本入力メソッドを有効にして切り替えてください。</string>
+    <string name="settings_open_ime_settings">入力メソッド設定を開く</string>
+
+    <string name="subtype_uyghur">ウイグル語</string>
+    <string name="key_space">スペース</string>
+    <string name="key_enter">改行</string>
+    <string name="key_delete">削除</string>
+    <string name="key_shift">シフト</string>
+    <string name="key_symbols">記号</string>
+    <string name="key_letters">文字</string>
+</resources>

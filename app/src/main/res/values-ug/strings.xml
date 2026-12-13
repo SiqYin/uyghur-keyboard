@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">ئانار كىرگۈزگۈچ</string>
+
+    <string name="settings_title">ئانار كىرگۈزگۈچ تەڭشىكى</string>
+    <string name="settings_theme">تېما</string>
+    <string name="settings_theme_light">ئوچۇق</string>
+    <string name="settings_theme_dark">توق</string>
+    <string name="settings_theme_eyecare">كۆزنى قوغداش</string>
+    <string name="settings_theme_system">سىستېمىغا ئەگىشىش</string>
+    <string name="settings_height">كۇنۇپكا تاختىسى ئېگىزلىكى</string>
+    <string name="settings_vibrate">كۇنۇپكا تەۋرىنىشى</string>
+    <string name="settings_sound">كۇنۇپكا ئاۋازى</string>
+    <string name="settings_default_layout">كۆڭۈلدىكى كۇنۇپكا تاختىسى</string>
+    <string name="settings_layout_uey">ئەنئەنىۋى ئۇيغۇر يېزىقى (UEY)</string>
+    <string name="settings_layout_uly">لاتىن ئۇيغۇر يېزىقى (ULY)</string>
+    <string name="settings_transliterate">تېز ئۇيغۇرچە (ئاپتوماتىك ئ)</string>
+    <string name="settings_auto_space">ئاپتوماتىك بوشلۇق</string>
+    <string name="settings_auto_capitalize">ئاپتوماتىك چوڭ ھەرپ (ë/ö/ü قاتارلىق)</string>
+    <string name="settings_auto_correct">ئاپتوماتىك خاتالىق تۈزىتىش</string>
+    <string name="settings_number_row">سان قۇرىنى كۆرسىتىش</string>
+    <string name="settings_remember_words">كىرگۈزۈش ئەسلىمىسى (سۆزلەرنى ئەسلىش)</string>
+    <string name="settings_font">خەت نۇسخىسى</string>
+    <string name="settings_font_system">سىستېما خەت نۇسخىسى</string>
+    <string name="settings_clear_user_dict">ئىشلەتكۈچى سۆزلۈكىنى تازىلاش</string>
+    <string name="settings_clear_done">تازىلاندى</string>
+    <string name="settings_enable_hint">سىستېما تەڭشىكى → تىل ۋە كىرگۈزۈش → كۇنۇپكا تاختىسى دىن بۇ كىرگۈزگۈچنى ئېچىپ ئالماشتۇرۇڭ.</string>
+    <string name="settings_open_ime_settings">كىرگۈزۈش ئۇسۇلى تەڭشىكىنى ئېچىش</string>
+
+    <string name="subtype_uyghur">ئۇيغۇرچە</string>
+    <string name="key_space">بوشلۇق</string>
+    <string name="key_enter">قايتۇرۇش</string>
+    <string name="key_delete">ئۆچۈرۈش</string>
+    <string name="key_shift">چوڭ ھەرپ</string>
+    <string name="key_symbols">بەلگە</string>
+    <string name="key_letters">ھەرپ</string>
+</resources>
