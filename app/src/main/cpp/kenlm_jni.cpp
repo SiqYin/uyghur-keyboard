@@ -10,7 +10,7 @@
 #include "lm/word_index.hh"        // WordIndex
 
 namespace {
-lm::ngram::base::Model *g_model = nullptr;
+lm::base::Model *g_model = nullptr;
 constexpr const char *kTag = "KenLM";
 }  // namespace
 
