@@ -1,0 +1,4 @@
+# Keep the bundled Uyghur word list byte-exact with LF endings;
+# Windows checkouts must not rewrite it to CRLF.
+*.txt text eol=lf
+*.md -text

@@ -51,6 +51,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic = InputLogic(dictionary, this)
         logic.autoSpace = store.autoSpace
         logic.autoCapitalize = store.autoCapitalize
+        logic.autoCorrect = store.autoCorrect
     }
 
     override fun onCreateInputView(): View {
@@ -103,6 +104,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic.reset()
         logic.autoSpace = store.autoSpace
         logic.autoCapitalize = store.autoCapitalize
+        logic.autoCorrect = store.autoCorrect
         val view = keyboard ?: return
         view.palette = Palette.of(store.theme)
         view.fastUyghur = store.fastUyghur

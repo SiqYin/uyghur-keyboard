@@ -36,6 +36,12 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean("auto_capitalize", value).apply()
         }
 
+    var autoCorrect: Boolean
+        get() = prefs.getBoolean("auto_correct", true)
+        set(value) {
+            prefs.edit().putBoolean("auto_correct", value).apply()
+        }
+
     var vibrate: Boolean
         get() = prefs.getBoolean("vibrate", true)
         set(value) {

@@ -72,6 +72,10 @@ class SettingsActivity : AppCompatActivity() {
         autoCap.isChecked = store.autoCapitalize
         autoCap.setOnCheckedChangeListener { _, checked -> store.autoCapitalize = checked }
 
+        val autoCorrect = findViewById<Switch>(R.id.swAutoCorrect)
+        autoCorrect.isChecked = store.autoCorrect
+        autoCorrect.setOnCheckedChangeListener { _, checked -> store.autoCorrect = checked }
+
         val sound = findViewById<Switch>(R.id.swSound)
         sound.isChecked = store.sound
         sound.setOnCheckedChangeListener { _, checked -> store.sound = checked }
