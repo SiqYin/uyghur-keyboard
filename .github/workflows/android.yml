@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main, feat/1.0.3-kenlm, feat/1.0.4-ux ]
+    branches: [ main ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -73,14 +73,16 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 1.0.3
+            Anar Keyboard 1.0.4
 
-            - Bundled KenLM language model (Rekipjan/Uyghur-Char-KenLM-Input-Method, MIT) used to re-rank candidates for both UEY and ULY (native NDK build; model downloaded at build time)
-            - 138,072-word dictionary (corpus frequency + CC-BY-4.0 headword lists), shared by UEY and ULY
-            - Auto-space: first manual space swallowed, later presses add real spaces; punctuation eats the preceding auto-space
-            - Latin sentence-start capitalisation incl. the variant letters ë ö ü; fuzzy vowels so e/o/u also suggest ë/ö/ü words
-            - Damerau auto-correct with an on/off switch
-            - 12 UKIJ fonts, three themes; no ads/tracking; only the VIBRATE permission
+            - Five-language UI (English default, Simplified/Traditional Chinese, Uyghur, Japanese) follows the system language with English fallback; Uyghur mirrors the UI (keyboard itself not mirrored)
+            - Light / Dark / Follow-system theme for the app and keyboard together (default follows system)
+            - Clipboard history panel and edit toolbar (copy / cut / paste / select all / cursor arrows)
+            - Input memory: newly typed words are learned and offered next time (shared by UEY and ULY)
+            - Double-space to period, double-tap Shift for caps lock, long-press delete to repeat
+            - Native KenLM re-ranking (Rekipjan/Uyghur-Char-KenLM) and a 138,072-word dictionary
+            - Auto-space with punctuation eating the gap, Latin caps with ë/ö/ü variants, fuzzy vowels, auto-correct
+            - 12 UKIJ fonts; no ads/tracking; only the VIBRATE permission
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false
