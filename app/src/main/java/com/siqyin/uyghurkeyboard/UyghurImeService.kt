@@ -1,5 +1,6 @@
 package com.siqyin.uyghurkeyboard
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
@@ -7,6 +8,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -33,6 +35,8 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
     private enum class Page { LETTERS, SYMBOLS, NUMBERS }
 
+    private enum class Panel { CANDIDATES, CLIPBOARD, EDIT }
+
     private lateinit var store: SettingsStore
     private lateinit var dictionary: UyghurDictionary
     private lateinit var logic: InputLogic
@@ -44,6 +48,11 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
     private var lastShiftTime = 0L
     private var capsLock = false
+
+    private var clipboardManager: ClipboardManager? = null
+    private val clipHistory = ArrayDeque<String>()
+    private var lastCandidates: List<Candidate> = emptyList()
+    private var panel = Panel.CANDIDATES
 
     private var lang = Lang.UEY
     private var page = Page.LETTERS
@@ -61,6 +70,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic.autoCorrect = store.autoCorrect
         logic.rememberWords = store.rememberWords
         KenLmScorer.loadAsync(this)
+        setupClipboard()
     }
 
     override fun onCreateInputView(): View {
@@ -70,6 +80,17 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         }
         rootView = root
 
+        val toolRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+        }
+        toolRow.addView(toolButton("\uD83D\uDCCB") { togglePanel(Panel.CLIPBOARD) })
+        toolRow.addView(toolButton("\u270F") { togglePanel(Panel.EDIT) })
+        root.addView(
+            toolRow,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
 
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -113,6 +134,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         logic.reset()
+        panel = Panel.CANDIDATES
         logic.autoSpace = store.autoSpace
         logic.autoCapitalize = store.autoCapitalize
         logic.autoCorrect = store.autoCorrect
@@ -252,11 +274,16 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     override fun inputConnection(): InputConnection? = currentInputConnection
 
     override fun onCandidatesChanged(items: List<Candidate>) {
+        lastCandidates = items
+        if (panel == Panel.CANDIDATES) renderCandidates()
+    }
+
+    private fun renderCandidates() {
         val bar = candidateBar ?: return
         bar.removeAllViews()
-        candidateScroll?.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        candidateScroll?.visibility = if (lastCandidates.isEmpty()) View.GONE else View.VISIBLE
         val color = AppTheme.palette(this, store.themeMode).text
-        for (item in items) {
+        for (item in lastCandidates) {
             val view = TextView(this)
             view.text = item.display
             view.textSize = 18f
@@ -269,6 +296,103 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
     override fun onShiftChanged(shifted: Boolean) {
         keyboard?.shifted = shifted
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setupClipboard() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboardManager = cm
+        loadClipHistory()
+        cm.addPrimaryClipChangedListener {
+            val clip = cm.primaryClip
+            if (clip != null && clip.itemCount > 0) {
+                val text = clip.getItemAt(0).coerceToText(this).toString()
+                if (text.isNotBlank()) addClip(text)
+            }
+        }
+    }
+
+    private fun loadClipHistory() {
+        val raw = getSharedPreferences("clip", Context.MODE_PRIVATE).getString("history", "") ?: ""
+        clipHistory.clear()
+        if (raw.isNotEmpty()) {
+            for (part in raw.split("\u0001")) if (part.isNotBlank()) clipHistory.addLast(part)
+        }
+    }
+
+    private fun addClip(text: String) {
+        clipHistory.remove(text)
+        clipHistory.addFirst(text)
+        while (clipHistory.size > 20) clipHistory.removeLast()
+        getSharedPreferences("clip", Context.MODE_PRIVATE).edit()
+            .putString("history", clipHistory.joinToString("\u0001")).apply()
+    }
+
+    private fun togglePanel(target: Panel) {
+        panel = if (panel == target) Panel.CANDIDATES else target
+        renderPanel()
+    }
+
+    private fun renderPanel() {
+        val bar = candidateBar ?: return
+        val color = AppTheme.palette(this, store.themeMode).text
+        bar.removeAllViews()
+        when (panel) {
+            Panel.CANDIDATES -> renderCandidates()
+            Panel.CLIPBOARD -> {
+                candidateScroll?.visibility = View.VISIBLE
+                if (clipHistory.isEmpty()) {
+                    bar.addView(labelView("\u2014", color))
+                } else {
+                    for (clip in clipHistory) {
+                        val tv = labelView(clip.replace("\n", " "), color)
+                        tv.maxLines = 1
+                        tv.setOnClickListener { pasteText(clip) }
+                        bar.addView(tv)
+                    }
+                }
+            }
+            Panel.EDIT -> {
+                candidateScroll?.visibility = View.VISIBLE
+                bar.addView(toolButton("\u2190") { sendKey(KeyEvent.KEYCODE_DPAD_LEFT) })
+                bar.addView(toolButton("\u2192") { sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) })
+                bar.addView(toolButton("Copy") { contextAction(android.R.id.copy) })
+                bar.addView(toolButton("Cut") { contextAction(android.R.id.cut) })
+                bar.addView(toolButton("Paste") { contextAction(android.R.id.paste) })
+                bar.addView(toolButton("All") { contextAction(android.R.id.selectAll) })
+            }
+        }
+    }
+
+    private fun pasteText(text: String) {
+        currentInputConnection?.commitText(text, 1)
+        panel = Panel.CANDIDATES
+        renderPanel()
+    }
+
+    private fun contextAction(id: Int) {
+        currentInputConnection?.performContextMenuAction(id)
+    }
+
+    private fun sendKey(keyCode: Int) {
+        val conn = currentInputConnection ?: return
+        conn.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        conn.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    }
+
+    private fun labelView(text: String, color: Int): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 16f
+        setTextColor(color)
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+    }
+
+    private fun toolButton(text: String, onClick: () -> Unit): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 18f
+        setTextColor(AppTheme.palette(this@UyghurImeService, store.themeMode).text)
+        setPadding(dp(10), dp(6), dp(10), dp(6))
+        setOnClickListener { onClick() }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
