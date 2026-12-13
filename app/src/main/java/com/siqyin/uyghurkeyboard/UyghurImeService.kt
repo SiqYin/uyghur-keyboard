@@ -23,7 +23,7 @@ import com.siqyin.uyghurkeyboard.keyboard.KeyboardLayouts
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardView
 import com.siqyin.uyghurkeyboard.settings.SettingsStore
 import com.siqyin.uyghurkeyboard.ui.AppTheme
-import com.siqyin.uyghurkeyboard.ui.AppTheme
+
 import com.siqyin.uyghurkeyboard.ui.Fonts
 import com.siqyin.uyghurkeyboard.ui.Palette
 
@@ -41,7 +41,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     private var candidateBar: LinearLayout? = null
     private var candidateScroll: HorizontalScrollView? = null
     private var rootView: LinearLayout? = null
-    private var rootView: LinearLayout? = null
+
 
     private var lang = Lang.UEY
     private var page = Page.LETTERS
@@ -67,7 +67,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             setBackgroundColor(AppTheme.palette(this@UyghurImeService, store.themeMode).background)
         }
         rootView = root
-        rootView = root
+
 
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
