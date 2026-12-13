@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.siqyin.uyghurkeyboard.engine.Candidate
 import com.siqyin.uyghurkeyboard.engine.InputLogic
+import com.siqyin.uyghurkeyboard.engine.KenLmScorer
 import com.siqyin.uyghurkeyboard.engine.UyghurDictionary
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardLayouts
@@ -52,6 +53,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic.autoSpace = store.autoSpace
         logic.autoCapitalize = store.autoCapitalize
         logic.autoCorrect = store.autoCorrect
+        KenLmScorer.loadAsync(this)
     }
 
     override fun onCreateInputView(): View {

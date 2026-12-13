@@ -1,0 +1,2 @@
+# KenLM C++ sources are cloned by CI at build time (not vendored).
+kenlm/

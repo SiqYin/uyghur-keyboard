@@ -1,0 +1,2 @@
+# The 231 MB KenLM model is downloaded by CI at build time (not committed).
+*.bin

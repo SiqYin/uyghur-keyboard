@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feat/1.0.3-kenlm ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -21,7 +21,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK packages (platform, build-tools, NDK, CMake)
         run: |
           SDKMANAGER=""
           for p in "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
@@ -33,7 +33,18 @@ jobs:
           fi
           echo "using $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools" "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Fetch KenLM sources
+        run: git clone --depth 1 https://github.com/kpu/kenlm app/src/main/cpp/kenlm
+
+      - name: Download KenLM model (q8 trie, ~231 MB)
+        run: |
+          mkdir -p app/src/main/assets/model
+          curl -L --retry 5 --retry-delay 5 \
+            -o app/src/main/assets/model/char_trie_q8.bin \
+            "https://huggingface.co/Rekipjan/Uyghur-Char-KenLM-Input-Method/resolve/main/char_trie_q8.bin"
+          ls -la app/src/main/assets/model/
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -61,16 +72,14 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 1.0.2
+            Anar Keyboard 1.0.3
 
-            - Bundled 138,072-word Uyghur dictionary (corpus frequency + CC-BY-4.0 headword lists), shared by UEY and ULY
-            - Auto-space for both traditional and Latin Uyghur: the first manual space after a word is swallowed, later presses add real spaces; punctuation eats the preceding auto-space
-            - Latin sentence-start capitalisation including the variant letters ë ö ü (→ Ë Ö Ü)
-            - Fuzzy vowels: typing e / o / u also suggests words spelled with ë / ö / ü
-            - Improved auto-correct (Damerau edit distance) with an on/off switch
-            - Traditional Uyghur (UEY) 30-key and Latin Uyghur (ULY) 26-key QWERTY, English QWERTY, French AZERTY
-            - ZWNJ key and Uyghur punctuation `، ؛ ؟ ۔`; 12 UKIJ fonts, three themes
-            - No ads, no tracking, only the VIBRATE permission
+            - Bundled KenLM language model (Rekipjan/Uyghur-Char-KenLM-Input-Method, MIT) used to re-rank candidates for both UEY and ULY (native NDK build; model downloaded at build time)
+            - 138,072-word dictionary (corpus frequency + CC-BY-4.0 headword lists), shared by UEY and ULY
+            - Auto-space: first manual space swallowed, later presses add real spaces; punctuation eats the preceding auto-space
+            - Latin sentence-start capitalisation incl. the variant letters ë ö ü; fuzzy vowels so e/o/u also suggest ë/ö/ü words
+            - Damerau auto-correct with an on/off switch
+            - 12 UKIJ fonts, three themes; no ads/tracking; only the VIBRATE permission
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false

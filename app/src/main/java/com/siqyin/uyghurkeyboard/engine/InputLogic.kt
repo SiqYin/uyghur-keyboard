@@ -207,7 +207,12 @@ class InputLogic(
         } else {
             buffer.toString()
         }
-        val found = dictionary.candidates(ueyPrefix, fuzzy = script == Script.ULY)
+        val rawFound = dictionary.candidates(ueyPrefix, fuzzy = script == Script.ULY)
+        val found = if (rawFound.size > 1 && KenLmScorer.isReady()) {
+            rawFound.sortedByDescending { KenLmScorer.score(it) }
+        } else {
+            rawFound
+        }
         val corrections = if (found.isEmpty() && autoCorrect) dictionary.corrections(ueyPrefix) else emptyList()
         val items = (found + corrections).map { word ->
             if (script == Script.ULY) {
