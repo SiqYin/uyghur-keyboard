@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main, feat/1.0.5-ui ]
+    branches: [ main ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -73,16 +73,16 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 1.0.4
+            Anar Keyboard 1.0.5
 
-            - Five-language UI (English default, Simplified/Traditional Chinese, Uyghur, Japanese) follows the system language with English fallback; Uyghur mirrors the UI (keyboard itself not mirrored)
-            - Light / Dark / Follow-system theme for the app and keyboard together (default follows system)
-            - Clipboard history panel and edit toolbar (copy / cut / paste / select all / cursor arrows)
-            - Input memory: newly typed words are learned and offered next time (shared by UEY and ULY)
-            - Double-space to period, double-tap Shift for caps lock, long-press delete to repeat
-            - Native KenLM re-ranking (Rekipjan/Uyghur-Char-KenLM) and a 138,072-word dictionary
-            - Auto-space with punctuation eating the gap, Latin caps with ë/ö/ü variants, fuzzy vowels, auto-correct
-            - 12 UKIJ fonts; no ads/tracking; only the VIBRATE permission
+            - Rebuilt keyboard UI: word candidates now reliably appear in a row above the keyboard (pre-edit + candidates)
+            - Top quick chips: Uyghur script toggle (UEY/ULY), clipboard history, settings
+            - Globe key (right of space): tap = English <-> Uyghur; long-press = system keyboard picker
+            - Shift shows real filled/outline feedback; auto-capitalise triggers Shift on open (letters incl. ë ö ü show uppercase)
+            - Localised key labels follow the app language (English / 中文 / 繁體 / ئۇيغۇرچە / 日本語)
+            - Symbol and number pages now have 4 rows (same height); keyboard stays LTR (no mirroring on a Uyghur system)
+            - Emoji panel (5 categories), clipboard history, double-space period, double-shift caps lock, long-press delete
+            - Native KenLM re-ranking + 138,072-word dictionary; auto-space / punctuation-eat / auto-correct
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false
