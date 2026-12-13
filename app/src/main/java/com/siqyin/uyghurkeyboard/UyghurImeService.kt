@@ -344,7 +344,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     }
 
     private fun handleChar(text: String) {
-        if (text.length == 1 && text[0] in punctuation) {
+        if (text.length == 1 && text in punctuation) {
             logic.punctuation(text, text in sentenceEnd)
         } else {
             logic.commitRaw(text)
