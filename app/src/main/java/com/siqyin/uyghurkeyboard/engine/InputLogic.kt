@@ -232,10 +232,12 @@ class InputLogic(
             rawFound
         }
         val corrections = if (found.isEmpty() && autoCorrect) dictionary.corrections(ueyPrefix) else emptyList()
+        val upper = shifted
         val items = (found + corrections).map { word ->
             if (script == Script.ULY) {
                 val latin = Transliterator.toLatin(word)
-                Candidate(latin, latin)
+                val disp = if (upper) latin.uppercase(Locale.ROOT) else latin
+                Candidate(disp, disp)
             } else {
                 Candidate(word, word)
             }

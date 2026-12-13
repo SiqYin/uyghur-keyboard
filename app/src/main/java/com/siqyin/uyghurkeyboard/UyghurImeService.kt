@@ -61,6 +61,8 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     private var dividerView: View? = null
     private var keyboard: KeyboardView? = null
     private var emojiPanel: EmojiPanelView? = null
+    private var clipPanel: LinearLayout? = null
+    private var clipList: LinearLayout? = null
 
     private var screen = Screen.UYGHUR
     private var scriptUly = false
@@ -172,6 +174,42 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             }
         }
         root.addView(emojiPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        clipPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setBackgroundColor(pal.background)
+        }.also { cp ->
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6), dp(4), dp(6), dp(4))
+            }
+            header.addView(
+                TextView(this).apply {
+                    text = "\u2190 " + getString(R.string.key_letters)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                    setTextColor(pal.accent)
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                    setOnClickListener { hideClipboard(); feedback() }
+                },
+            )
+            header.addView(
+                TextView(this).apply {
+                    text = getString(R.string.key_clipboard)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                    setTextColor(pal.text)
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            cp.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val scroll = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = true }
+            clipList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(4), dp(6), dp(4)) }
+            scroll.addView(clipList, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            cp.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        root.addView(clipPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240)))
 
         applyThemeAndPrefs()
         refreshRows()
@@ -411,39 +449,56 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     }
 
     private fun toggleClipboard() {
-        if (panel == Panel.CLIPBOARD) {
-            panel = Panel.CANDIDATES
-            if (logic.hasComposing()) renderCandidates() else showQuick()
+        if (clipPanel?.visibility == View.VISIBLE) {
+            hideClipboard()
             return
         }
-        panel = Panel.CLIPBOARD
+        logic.commitPending()
+        keyboard?.visibility = View.GONE
+        emojiPanel?.visibility = View.GONE
+        candidateBox?.visibility = View.GONE
+        quickScroll?.visibility = View.GONE
+        clipPanel?.visibility = View.VISIBLE
         renderClipboard()
     }
 
+    private fun hideClipboard() {
+        clipPanel?.visibility = View.GONE
+        page = Page.LETTERS
+        refreshRows()
+        showQuick()
+    }
+
     private fun renderClipboard() {
-        val row = candidateRow ?: return
-        quickScroll?.visibility = View.GONE
-        candidateBox?.visibility = View.VISIBLE
-        row.removeAllViews()
+        val list = clipList ?: return
+        list.removeAllViews()
         val pal = AppTheme.palette(this, store.themeMode)
-        preeditView?.apply { text = getString(R.string.key_clipboard); setTextColor(pal.accent); visibility = View.VISIBLE }
         if (clipHistory.isEmpty()) {
-            row.addView(TextView(this).apply { text = "—"; setTextColor(pal.text); setPadding(dp(12), dp(6), dp(12), dp(6)) })
-        } else {
-            for (clip in clipHistory) {
-                val tv = TextView(this).apply {
-                    text = clip.replace("\n", " ")
-                    maxLines = 1
+            list.addView(
+                TextView(this).apply {
+                    text = "\u2014"
                     setTextColor(pal.text)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                    setPadding(dp(12), dp(6), dp(12), dp(6))
-                    setOnClickListener {
-                        currentInputConnection?.commitText(clip, 1)
-                        panel = Panel.CANDIDATES
-                        showQuick()
-                    }
-                }
-                row.addView(tv)
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                },
+            )
+        } else {
+            for (clip in clipHistory) {
+                list.addView(
+                    TextView(this).apply {
+                        text = clip
+                        setTextColor(pal.text)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                        setPadding(dp(14), dp(10), dp(14), dp(10))
+                        background = pill(pal.key, dp(8).toFloat())
+                        setOnClickListener {
+                            currentInputConnection?.commitText(clip, 1)
+                            hideClipboard()
+                        }
+                    },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                        .apply { topMargin = dp(4) },
+                )
             }
         }
     }
