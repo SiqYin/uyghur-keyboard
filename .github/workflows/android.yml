@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main, feat/1.0.6-ui ]
+    branches: [ main ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -73,15 +73,11 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 1.0.5
+            Anar Keyboard 1.0.6
 
-            - Rebuilt keyboard UI: word candidates now reliably appear in a row above the keyboard (pre-edit + candidates)
-            - Top quick chips: Uyghur script toggle (UEY/ULY), clipboard history, settings
-            - Globe key (right of space): tap = English <-> Uyghur; long-press = system keyboard picker
-            - Shift shows real filled/outline feedback; auto-capitalise triggers Shift on open (letters incl. ë ö ü show uppercase)
-            - Localised key labels follow the app language (English / 中文 / 繁體 / ئۇيغۇرچە / 日本語)
-            - Symbol and number pages now have 4 rows (same height); keyboard stays LTR (no mirroring on a Uyghur system)
-            - Emoji panel (5 categories), clipboard history, double-space period, double-shift caps lock, long-press delete
+            - Candidates now render and commit in UPPER CASE while Shift or Caps Lock is active (Latin Uyghur incl. e/o/u with diaeresis)
+            - Clipboard is now a dedicated full-height, scrollable panel with a Back button to return to the keyboard
+            - Includes the 1.0.5 UI rebuild: top pre-edit + candidate row, globe key (tap English<->Uyghur / long-press system picker), emoji panel, 4-row symbol/number pages, localised labels, LTR keyboard
             - Native KenLM re-ranking + 138,072-word dictionary; auto-space / punctuation-eat / auto-correct
           files: AnarKeyboard-*.apk
           draft: false
