@@ -18,6 +18,7 @@
     <string name="settings_auto_capitalize">自动首字母大写（含 ë/ö/ü 变体）</string>
     <string name="settings_auto_correct">自动纠错（拼写纠正）</string>
     <string name="settings_number_row">显示数字行</string>
+    <string name="settings_remember_words">输入记忆（记住我输入的词，下次可直接选）</string>
     <string name="settings_font">字体</string>
     <string name="settings_font_system">系统字体</string>
     <string name="settings_clear_user_dict">清空用户词库</string>

@@ -53,6 +53,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic.autoSpace = store.autoSpace
         logic.autoCapitalize = store.autoCapitalize
         logic.autoCorrect = store.autoCorrect
+        logic.rememberWords = store.rememberWords
         KenLmScorer.loadAsync(this)
     }
 
@@ -107,6 +108,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic.autoSpace = store.autoSpace
         logic.autoCapitalize = store.autoCapitalize
         logic.autoCorrect = store.autoCorrect
+        logic.rememberWords = store.rememberWords
         val view = keyboard ?: return
         view.palette = Palette.of(store.theme)
         view.fastUyghur = store.fastUyghur

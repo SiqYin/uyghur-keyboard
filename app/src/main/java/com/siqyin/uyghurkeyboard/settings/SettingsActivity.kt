@@ -7,6 +7,7 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.Spinner
 import android.widget.Switch
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.siqyin.uyghurkeyboard.R
 import com.siqyin.uyghurkeyboard.ui.Fonts
@@ -83,6 +84,15 @@ class SettingsActivity : AppCompatActivity() {
         val numberRow = findViewById<Switch>(R.id.swNumberRow)
         numberRow.isChecked = store.showNumberRow
         numberRow.setOnCheckedChangeListener { _, checked -> store.showNumberRow = checked }
+
+        val remember = findViewById<Switch>(R.id.swRememberWords)
+        remember.isChecked = store.rememberWords
+        remember.setOnCheckedChangeListener { _, checked -> store.rememberWords = checked }
+
+        findViewById<Button>(R.id.btnClearUserDict).setOnClickListener {
+            store.clearUserDict()
+            Toast.makeText(this, R.string.settings_clear_done, Toast.LENGTH_SHORT).show()
+        }
 
         findViewById<Button>(R.id.btnEnableIme).setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))

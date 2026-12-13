@@ -38,6 +38,7 @@ class InputLogic(
     var autoSpace: Boolean = true
     var autoCapitalize: Boolean = true
     var autoCorrect: Boolean = true
+    var rememberWords: Boolean = true
 
     private val buffer = StringBuilder()
     private var hasTrailingAutoSpace = false
@@ -162,7 +163,7 @@ class InputLogic(
             connection.commitText(out, 1)
             hasTrailingAutoSpace = false
         }
-        dictionary.learn(original)
+        learnWord(original)
         sentenceStart = false
         updateCandidates()
     }
@@ -186,9 +187,17 @@ class InputLogic(
             connection.commitText(word, 1)
             hasTrailingAutoSpace = false
         }
-        dictionary.learn(word)
+        learnWord(word)
         buffer.clear()
         capitalizeActive = false
+    }
+
+    /** Remember a committed word in the user dictionary, always stored as UEY so it is
+     *  reachable from both the traditional and the Latin keyboard. */
+    private fun learnWord(raw: String) {
+        if (!rememberWords) return
+        val uey = if (script == Script.ULY) Transliterator.toUyghur(raw) else raw
+        dictionary.learn(uey)
     }
 
     private fun charBeforeCursor(connection: InputConnection): Char? =

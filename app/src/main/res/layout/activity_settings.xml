@@ -106,5 +106,19 @@
             android:layout_marginTop="8dp"
             android:text="@string/settings_number_row" />
 
+        <Switch
+            android:id="@+id/swRememberWords"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_remember_words" />
+
+        <Button
+            android:id="@+id/btnClearUserDict"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_clear_user_dict" />
+
     </LinearLayout>
 </ScrollView>

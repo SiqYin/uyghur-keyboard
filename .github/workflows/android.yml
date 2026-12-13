@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main, feat/1.0.3-kenlm ]
+    branches: [ main, feat/1.0.3-kenlm, feat/1.0.4-ux ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -39,6 +39,7 @@ jobs:
         run: git clone --depth 1 https://github.com/kpu/kenlm app/src/main/cpp/kenlm
 
       - name: Download KenLM model (q8 trie, ~231 MB)
+        if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
         run: |
           mkdir -p app/src/main/assets/model
           curl -L --retry 5 --retry-delay 5 \

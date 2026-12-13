@@ -4,7 +4,8 @@ import android.content.Context
 
 class SettingsStore(context: Context) {
 
-    private val prefs = context.getSharedPreferences("uyghur_keyboard", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("uyghur_keyboard", Context.MODE_PRIVATE)
 
     var theme: String
         get() = prefs.getString("theme", "light") ?: "light"
@@ -42,6 +43,12 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean("auto_correct", value).apply()
         }
 
+    var rememberWords: Boolean
+        get() = prefs.getBoolean("remember_words", true)
+        set(value) {
+            prefs.edit().putBoolean("remember_words", value).apply()
+        }
+
     var vibrate: Boolean
         get() = prefs.getBoolean("vibrate", true)
         set(value) {
@@ -65,4 +72,9 @@ class SettingsStore(context: Context) {
         set(value) {
             prefs.edit().putString("font", value).apply()
         }
+
+    /** Clear the learned user dictionary (shared prefs "user_dict"). */
+    fun clearUserDict() {
+        appContext.getSharedPreferences("user_dict", Context.MODE_PRIVATE).edit().clear().apply()
+    }
 }
