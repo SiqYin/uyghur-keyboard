@@ -42,6 +42,8 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     private var candidateScroll: HorizontalScrollView? = null
     private var rootView: LinearLayout? = null
 
+    private var lastShiftTime = 0L
+    private var capsLock = false
 
     private var lang = Lang.UEY
     private var page = Page.LETTERS
@@ -169,7 +171,19 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             KeyDef.CODE_DELETE -> logic.backspace()
             KeyDef.CODE_SPACE -> logic.space()
             KeyDef.CODE_ENTER -> onEnter()
-            KeyDef.CODE_SHIFT -> logic.setShift(!logic.isShifted())
+            KeyDef.CODE_SHIFT -> {
+                val now = System.currentTimeMillis()
+                if (now - lastShiftTime in 1..350) {
+                    capsLock = !capsLock
+                    logic.setShift(capsLock)
+                } else if (capsLock) {
+                    capsLock = false
+                    logic.setShift(false)
+                } else {
+                    logic.setShift(!logic.isShifted())
+                }
+                lastShiftTime = now
+            }
             KeyDef.CODE_SYMBOLS -> {
                 page = Page.SYMBOLS
                 refresh()

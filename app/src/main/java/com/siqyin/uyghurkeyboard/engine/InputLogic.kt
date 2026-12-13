@@ -45,6 +45,7 @@ class InputLogic(
     private var sentenceStart = true
     private var shifted = false
     private var capitalizeActive = false
+    private var lastSpaceTime = 0L
 
     fun setShift(value: Boolean) {
         shifted = value
@@ -86,12 +87,24 @@ class InputLogic(
      * stray double space from a double-tap); later presses commit a real space.
      */
     private fun handleManualSpace(connection: InputConnection) {
+        val now = System.currentTimeMillis()
         if (autoSpace && hasTrailingAutoSpace && charBeforeCursor(connection) == ' ') {
             hasTrailingAutoSpace = false
+            lastSpaceTime = now
+            return
+        }
+        if (now - lastSpaceTime in 1..350 && charBeforeCursor(connection) == ' ') {
+            // Double space -> sentence period (common IME behaviour).
+            connection.deleteSurroundingText(1, 0)
+            connection.commitText(". ", 1)
+            hasTrailingAutoSpace = true
+            sentenceStart = true
+            lastSpaceTime = 0L
             return
         }
         connection.commitText(" ", 1)
         hasTrailingAutoSpace = false
+        lastSpaceTime = 0L
     }
 
     fun punctuation(text: String, sentenceEnding: Boolean) {
@@ -216,7 +229,7 @@ class InputLogic(
         } else {
             buffer.toString()
         }
-        val rawFound = dictionary.candidates(ueyPrefix, fuzzy = script == Script.ULY)
+        val rawFound = dictionary.candidates(ueyPrefix, fuzzy = script == Script.ULY, limit = 12)
         val found = if (rawFound.size > 1 && KenLmScorer.isReady()) {
             rawFound.sortedByDescending { KenLmScorer.score(it) }
         } else {
