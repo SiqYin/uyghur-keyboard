@@ -401,7 +401,10 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
                 setTextColor(if (index == 0) pal.accent else pal.text)
                 setPadding(dp(12), dp(6), dp(12), dp(6))
                 if (index == 0) background = pill(pal.chipBackground, dp(10).toFloat())
-                setOnClickListener { logic.commitCandidate(item) }
+                setOnClickListener {
+                    logic.commitCandidate(item)
+                    if (logic.isShifted() && !capsLock) logic.setShift(false)
+                }
             }
             row.addView(tv)
         }
