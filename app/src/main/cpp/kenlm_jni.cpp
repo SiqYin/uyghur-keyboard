@@ -2,6 +2,7 @@
 #include <android/log.h>
 #include <exception>
 #include <string>
+#include <vector>
 
 #include "lm/model.hh"             // lm::ngram::LoadVirtual, Config
 #include "lm/state.hh"             // lm::ngram::State
@@ -51,6 +52,70 @@ Java_com_siqyin_uyghurkeyboard_engine_KenLmScorer_nativeScore(JNIEnv *env, jobje
     }
     env->ReleaseStringUTFChars(jword, word);
     return static_cast<jfloat>(prob);
+}
+
+namespace {
+void splitWords(const std::string &s, std::vector<std::string> &out) {
+    size_t i = 0;
+    while (i < s.size()) {
+        size_t j = s.find(' ', i);
+        if (j == std::string::npos) { out.push_back(s.substr(i)); break; }
+        if (j > i) out.push_back(s.substr(i, j - i));
+        i = j + 1;
+    }
+}
+void splitLines(const std::string &s, std::vector<std::string> &out) {
+    size_t i = 0;
+    while (i < s.size()) {
+        size_t j = s.find('\n', i);
+        if (j == std::string::npos) { out.push_back(s.substr(i)); break; }
+        out.push_back(s.substr(i, j - i));
+        i = j + 1;
+    }
+}
+}  // namespace
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_siqyin_uyghurkeyboard_engine_KenLmScorer_nativePredict(JNIEnv *env, jobject, jstring jcontext, jstring jcands) {
+    if (g_model == nullptr) return env->NewFloatArray(0);
+    const char *ctx = env->GetStringUTFChars(jcontext, nullptr);
+    const char *cds = env->GetStringUTFChars(jcands, nullptr);
+    if (ctx == nullptr || cds == nullptr) {
+        if (ctx) env->ReleaseStringUTFChars(jcontext, ctx);
+        if (cds) env->ReleaseStringUTFChars(jcands, cds);
+        return env->NewFloatArray(0);
+    }
+    std::vector<jfloat> res;
+    try {
+        std::vector<std::string> contextWords;
+        std::vector<std::string> candidates;
+        splitWords(ctx, contextWords);
+        splitLines(cds, candidates);
+        lm::ngram::State state;
+        lm::ngram::State out;
+        g_model->BeginSentenceWrite(&state);
+        for (const auto &w : contextWords) {
+            lm::WordIndex idx = g_model->BaseVocabulary().Index(w.c_str());
+            lm::FullScoreReturn r = g_model->BaseFullScore(&state, idx, &out);
+            state = out;
+            (void)r;
+        }
+        res.reserve(candidates.size());
+        for (const auto &c : candidates) {
+            lm::WordIndex idx = g_model->BaseVocabulary().Index(c.c_str());
+            lm::FullScoreReturn r = g_model->BaseFullScore(&state, idx, &out);
+            res.push_back(static_cast<jfloat>(r.prob));
+        }
+    } catch (...) {
+        res.clear();
+    }
+    env->ReleaseStringUTFChars(jcontext, ctx);
+    env->ReleaseStringUTFChars(jcands, cds);
+    jfloatArray arr = env->NewFloatArray(static_cast<jsize>(res.size()));
+    if (arr != nullptr && !res.empty()) {
+        env->SetFloatArrayRegion(arr, 0, static_cast<jsize>(res.size()), res.data());
+    }
+    return arr;
 }
 
 extern "C" JNIEXPORT void JNICALL

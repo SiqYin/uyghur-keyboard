@@ -22,6 +22,7 @@ object KenLmScorer {
 
     private external fun nativeInit(path: String): Boolean
     private external fun nativeScore(word: String): Float
+    private external fun nativePredict(context: String, candidates: String): FloatArray
     private external fun nativeRelease()
 
     fun loadAsync(context: Context) {
@@ -50,6 +51,24 @@ object KenLmScorer {
 
     /** KenLM log10 probability of a (Uyghur Arabic script) word; higher is better. */
     fun score(word: String): Float = if (ready) nativeScore(word) else -99.0f
+
+    /**
+     * Score each candidate word given the preceding context words, returning them sorted
+     * best-first. Used for next-word (continuation) prediction. Empty when the model is
+     * not ready.
+     */
+    fun predict(context: List<String>, candidates: List<String>): List<Pair<String, Float>> {
+        if (!ready || candidates.isEmpty()) return emptyList()
+        val ctx = context.joinToString(" ")
+        val cands = candidates.joinToString("\n")
+        val scores = try {
+            nativePredict(ctx, cands)
+        } catch (_: Throwable) {
+            return emptyList()
+        }
+        return candidates.mapIndexed { i, c -> c to (scores.getOrElse(i) { -99.0f }) }
+            .sortedByDescending { it.second }
+    }
 
     @Suppress("unused")
     fun release() {

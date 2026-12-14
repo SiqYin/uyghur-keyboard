@@ -30,6 +30,7 @@ class InputLogic(
         fun inputConnection(): InputConnection?
         fun onCandidatesChanged(items: List<Candidate>)
         fun onShiftChanged(shifted: Boolean)
+        fun onWordCommitted(word: String)
     }
 
     enum class Script { UEY, ULY, WESTERN }
@@ -162,6 +163,7 @@ class InputLogic(
             hasTrailingAutoSpace = false
         }
         learnWord(original)
+        host.onWordCommitted(original)
         sentenceStart = false
         updateCandidates()
     }
@@ -197,6 +199,7 @@ class InputLogic(
             hasTrailingAutoSpace = false
         }
         learnWord(word)
+        host.onWordCommitted(word)
         buffer.clear()
         capitalizeActive = false
     }

@@ -22,6 +22,7 @@ import com.siqyin.uyghurkeyboard.engine.Candidate
 import com.siqyin.uyghurkeyboard.engine.InputLogic
 import com.siqyin.uyghurkeyboard.engine.KenLmScorer
 import com.siqyin.uyghurkeyboard.engine.UyghurDictionary
+import com.siqyin.uyghurkeyboard.engine.Transliterator
 import com.siqyin.uyghurkeyboard.keyboard.EmojiPanelView
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardLayouts
@@ -74,6 +75,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
     private var clipboardManager: ClipboardManager? = null
     private val clipHistory = ArrayDeque<String>()
+    private val contextWords = ArrayDeque<String>()
 
     private val punctuation = setOf("،", "؛", "؟", "۔", ",", ".", "!", "?", ";", ":", "…", "\"", "'")
     private val sentenceEnd = setOf("۔", "؟", "!", "?", ".")
@@ -97,8 +99,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         rootLayout = root
 
         val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(pal.barBackground)
         }
         topBar = top
@@ -121,7 +122,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             isHorizontalScrollBarEnabled = false
             addView(quick)
         }
-        top.addView(quickScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(quickScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -143,7 +144,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             addView(candidateRow)
         }
         box.addView(candScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        top.addView(box, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
@@ -221,6 +222,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         super.onStartInputView(info, restarting)
         logic.reset()
         logic.autoSpace = store.autoSpace
+        contextWords.clear()
         logic.autoCorrect = store.autoCorrect
         logic.rememberWords = store.rememberWords
         screen = Screen.UYGHUR
@@ -406,10 +408,19 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         keyboard?.shifted = shifted
     }
 
+    override fun onWordCommitted(word: String) {
+        if (screen != Screen.UYGHUR) return
+        val uey = if (scriptUly) Transliterator.toUyghur(word) else word
+        if (uey.isNotBlank()) {
+            contextWords.addLast(uey)
+            while (contextWords.size > 4) contextWords.removeFirst()
+        }
+    }
+
     override fun onCandidatesChanged(items: List<Candidate>) {
         lastCandidates = items
         if (!logic.hasComposing()) {
-            showQuick()
+            refreshPredictions()
             return
         }
         panel = Panel.CANDIDATES
@@ -417,14 +428,13 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     }
 
     private fun showQuick() {
-        quickScroll?.visibility = View.VISIBLE
         candidateBox?.visibility = View.GONE
         updateChips(AppTheme.palette(this, store.themeMode))
+        refreshPredictions()
     }
 
     private fun renderCandidates() {
         val row = candidateRow ?: return
-        quickScroll?.visibility = View.GONE
         candidateBox?.visibility = View.VISIBLE
         row.removeAllViews()
         preeditView?.apply {
@@ -448,6 +458,47 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         }
     }
 
+    private fun refreshPredictions() {
+        val box = candidateBox ?: return
+        if (logic.hasComposing()) return
+        if (!KenLmScorer.isReady() || contextWords.isEmpty()) {
+            box.visibility = View.GONE
+            return
+        }
+        val pool = dictionary.topWords(2500)
+        val preds = KenLmScorer.predict(contextWords.toList(), pool).take(8)
+        if (preds.isEmpty()) {
+            box.visibility = View.GONE
+            return
+        }
+        val row = candidateRow ?: return
+        box.visibility = View.VISIBLE
+        preeditView?.visibility = View.GONE
+        row.removeAllViews()
+        val pal = AppTheme.palette(this, store.themeMode)
+        for ((index, pair) in preds.withIndex()) {
+            val display = if (scriptUly) Transliterator.toLatin(pair.first) else pair.first
+            val tv = TextView(this).apply {
+                text = display
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                setTextColor(if (index == 0) pal.accent else pal.text)
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                if (index == 0) background = pill(pal.chipBackground, dp(10).toFloat())
+                setOnClickListener { commitPrediction(pair.first) }
+            }
+            row.addView(tv)
+        }
+    }
+
+    private fun commitPrediction(ueyWord: String) {
+        val display = if (scriptUly) Transliterator.toLatin(ueyWord) else ueyWord
+        currentInputConnection?.commitText("$display ", 1)
+        contextWords.addLast(ueyWord)
+        while (contextWords.size > 4) contextWords.removeFirst()
+        refreshPredictions()
+        feedback()
+    }
+
     private fun toggleClipboard() {
         if (clipPanel?.visibility == View.VISIBLE) {
             hideClipboard()
@@ -457,7 +508,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         keyboard?.visibility = View.GONE
         emojiPanel?.visibility = View.GONE
         candidateBox?.visibility = View.GONE
-        quickScroll?.visibility = View.GONE
+
         clipPanel?.visibility = View.VISIBLE
         renderClipboard()
     }

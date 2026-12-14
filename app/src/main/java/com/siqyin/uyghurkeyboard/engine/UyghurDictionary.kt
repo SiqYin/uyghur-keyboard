@@ -17,6 +17,7 @@ class UyghurDictionary(context: Context) {
 
     private val words = HashMap<String, Int>(150000)
     private val byInitial = HashMap<Char, MutableList<String>>()
+    private val frequent = ArrayList<String>()
     private val userWords = HashMap<String, Int>()
     private val prefs = context.getSharedPreferences("user_dict", Context.MODE_PRIVATE)
 
@@ -40,6 +41,9 @@ class UyghurDictionary(context: Context) {
                     }
                 }
             }
+            val top = words.entries.sortedByDescending { it.value }.take(8000)
+            frequent.clear()
+            for (e in top) frequent.add(e.key)
         } catch (_: Exception) {
             // A missing asset simply means no suggestions.
         }
@@ -144,6 +148,9 @@ class UyghurDictionary(context: Context) {
         }
         return prev[b.length]
     }
+
+    /** Most frequent words, used as the pool for next-word prediction. */
+    fun topWords(limit: Int): List<String> = frequent.take(limit)
 
     fun learn(word: String) {
         if (word.length < 2) return
