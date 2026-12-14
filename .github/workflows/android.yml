@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main, feat/1.0.8-fix ]
+    branches: [ main ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -73,12 +73,14 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 1.0.7
+            Anar Keyboard 1.0.8
 
-            - NEW: language-model next-word (continuation) prediction. After you commit a word, the keyboard predicts the following words from context (native KenLM) and offers them in a row above the keyboard; tap to insert.
-            - Uses the bundled native KenLM char-trie model with an 8000-word frequency pool.
-            - Includes 1.0.6: candidates are UPPER CASE under Shift/Caps Lock; clipboard is a dedicated scrollable panel with a Back button.
-            - Includes 1.0.5 UI rebuild, five-language UI, light/dark/follow-system theme, auto-space / punctuation-eat / auto-correct.
+            - Fixed first-letter capitalisation: candidates and committed text are now "Uyghur" style (only the first letter capital, not ALL CAPS and not lowercase), incl. e/o/u with diaeresis -> E/O/U
+            - Word candidates and next-word predictions now re-insert a separating space if the previous auto-space was deleted (words never concatenate)
+            - Added a period "." key to the right of the space bar (left of the globe) on the Uyghur keyboards
+            - Delete key now works reliably (uses the DEL key event)
+            - Settings title now shows just the app name
+            - Includes 1.0.7 next-word prediction and 1.0.6 candidate/clipboard fixes
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false
