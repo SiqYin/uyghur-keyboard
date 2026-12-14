@@ -229,14 +229,12 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         scriptUly = store.defaultLayout == "uly"
         page = Page.LETTERS
         panel = Panel.CANDIDATES
-        capsLock = false
         lastShiftTime = 0L
-        logic.setShift(false)
         applyThemeAndPrefs()
         refreshRows()
         showQuick()
         // Auto-capitalise: "press Shift once" as the keyboard appears (Latin scripts only).
-        if (store.autoCapitalize && canCapitalize()) logic.setShift(true)
+        if (store.autoCapitalize && canCapitalize()) logic.armShift()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -334,13 +332,11 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     private fun handleShift() {
         val now = System.currentTimeMillis()
         if (now - lastShiftTime in 1..350) {
-            capsLock = !capsLock
-            logic.setShift(capsLock)
-        } else if (capsLock) {
-            capsLock = false
-            logic.setShift(false)
+            logic.setCapsLock(!logic.isCapsLock())
+        } else if (logic.isCapsLock()) {
+            logic.setCapsLock(false)
         } else {
-            logic.setShift(!logic.isShifted())
+            logic.toggleShift()
         }
         lastShiftTime = now
     }
@@ -349,8 +345,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic.commitPending()
         screen = if (screen == Screen.UYGHUR) Screen.ENGLISH else Screen.UYGHUR
         page = Page.LETTERS
-        capsLock = false
-        logic.setShift(false)
+        logic.clearShift()
         refreshRows()
         showQuick()
     }
@@ -370,7 +365,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         if (screen == Screen.ENGLISH) {
             val text = if (logic.isShifted() && key.upper != null) key.upper else key.output
             currentInputConnection?.commitText(text, 1)
-            if (logic.isShifted() && !capsLock) logic.setShift(false)
+            if (!logic.isCapsLock()) logic.clearShift()
             return
         }
         // Uyghur letters
@@ -380,7 +375,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             key.output
         }
         logic.typeLetter(text)
-        if (logic.isShifted() && !capsLock) logic.setShift(false)
+
     }
 
     private fun handleChar(text: String) {
@@ -451,7 +446,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
                 if (index == 0) background = pill(pal.chipBackground, dp(10).toFloat())
                 setOnClickListener {
                     logic.commitCandidate(item)
-                    if (logic.isShifted() && !capsLock) logic.setShift(false)
+
                 }
             }
             row.addView(tv)
@@ -492,6 +487,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
     private fun commitPrediction(ueyWord: String) {
         val display = if (scriptUly) Transliterator.toLatin(ueyWord) else ueyWord
+        logic.ensureLeadingSpace()
         currentInputConnection?.commitText("$display ", 1)
         contextWords.addLast(ueyWord)
         while (contextWords.size > 4) contextWords.removeFirst()

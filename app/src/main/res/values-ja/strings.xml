@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Anar キーボード</string>
 
-    <string name="settings_title">Anar キーボード設定</string>
+    <string name="settings_title">Anar キーボード</string>
     <string name="settings_theme">テーマ</string>
     <string name="settings_theme_light">ライト</string>
     <string name="settings_theme_dark">ダーク</string>

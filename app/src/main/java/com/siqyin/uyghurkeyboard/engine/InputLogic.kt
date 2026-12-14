@@ -1,5 +1,6 @@
 package com.siqyin.uyghurkeyboard.engine
 
+import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
 import java.util.Locale
 
@@ -44,21 +45,56 @@ class InputLogic(
     private val buffer = StringBuilder()
     private var hasTrailingAutoSpace = false
     private var sentenceStart = true
-    private var shifted = false
-    private var capitalizeActive = false
+    var capsLock = false
+        private set
+    private var shiftArmed = false
+    private var wordCap = false
     private var lastSpaceTime = 0L
 
-    fun setShift(value: Boolean) {
-        shifted = value
-        host.onShiftChanged(value)
+    fun isShifted(): Boolean = capsLock || shiftArmed
+    fun isCapsLock(): Boolean = capsLock
+
+    /** Single shift: one-shot capital for the next word's first letter (toggles). */
+    fun toggleShift() {
+        if (capsLock) {
+            capsLock = false
+            shiftArmed = false
+        } else {
+            shiftArmed = !shiftArmed
+        }
+        host.onShiftChanged(isShifted())
     }
 
-    fun isShifted(): Boolean = shifted
+    fun setCapsLock(value: Boolean) {
+        capsLock = value
+        if (value) shiftArmed = false
+        host.onShiftChanged(isShifted())
+    }
+
+    /** Auto-capitalise: arm a one-shot capital (first letter of next word) without toggling. */
+    fun armShift() {
+        if (!capsLock) {
+            shiftArmed = true
+            host.onShiftChanged(true)
+        }
+    }
+
+    fun clearShift() {
+        shiftArmed = false
+        host.onShiftChanged(capsLock)
+    }
 
     fun typeLetter(raw: String) {
         val connection = host.inputConnection() ?: return
-        val text = if (script != Script.UEY && shifted) raw.uppercase(Locale.ROOT) else raw
+        val atStart = buffer.isEmpty()
+        if (atStart) wordCap = script != Script.UEY && (capsLock || shiftArmed)
+        val upper = script != Script.UEY && (capsLock || (atStart && shiftArmed))
+        val text = if (upper) raw.uppercase(Locale.ROOT) else raw
         buffer.append(text)
+        if (shiftArmed) {
+            shiftArmed = false
+            host.onShiftChanged(capsLock)
+        }
         connection.setComposingText(buffer, 1)
         updateCandidates()
     }
@@ -117,7 +153,10 @@ class InputLogic(
             connection.commitText(text, 1)
             hasTrailingAutoSpace = false
         }
-        if (sentenceEnding) sentenceStart = true
+        if (sentenceEnding) {
+            sentenceStart = true
+            if (autoCapitalize) armShift()
+        }
         updateCandidates()
     }
 
@@ -134,6 +173,7 @@ class InputLogic(
         if (buffer.isNotEmpty()) commitWord(connection, withAutoSpace = false)
         hasTrailingAutoSpace = false
         sentenceStart = true
+        if (autoCapitalize) armShift()
         updateCandidates()
     }
 
@@ -142,16 +182,29 @@ class InputLogic(
         if (buffer.isNotEmpty()) {
             buffer.deleteCharAt(buffer.length - 1)
             connection.setComposingText(buffer, 1)
+            if (buffer.isEmpty()) wordCap = false
         } else {
-            connection.deleteSurroundingText(1, 0)
+            connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+            connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
         }
         hasTrailingAutoSpace = false
-        capitalizeActive = false
         updateCandidates()
+    }
+
+    /** If the caret is glued to a non-space character, insert one space first so a word/
+     *  prediction is never concatenated to the previous text. */
+    fun ensureLeadingSpace() {
+        val connection = host.inputConnection() ?: return
+        if (!autoSpace) return
+        val before = connection.getTextBeforeCursor(1, 0)
+        if (!before.isNullOrEmpty() && before[0] != ' ' && before[0] != '\n') {
+            connection.commitText(" ", 1)
+        }
     }
 
     fun commitCandidate(candidate: Candidate) {
         val connection = host.inputConnection() ?: return
+        ensureLeadingSpace()
         val original = candidate.commit
         val out = original
         buffer.clear()
@@ -164,6 +217,8 @@ class InputLogic(
         }
         learnWord(original)
         host.onWordCommitted(original)
+        wordCap = false
+        shiftArmed = false
         sentenceStart = false
         updateCandidates()
     }
@@ -172,8 +227,9 @@ class InputLogic(
         buffer.clear()
         hasTrailingAutoSpace = false
         sentenceStart = true
-        shifted = false
-        capitalizeActive = false
+        capsLock = false
+        shiftArmed = false
+        wordCap = false
         host.onCandidatesChanged(emptyList())
     }
 
@@ -201,7 +257,8 @@ class InputLogic(
         learnWord(word)
         host.onWordCommitted(word)
         buffer.clear()
-        capitalizeActive = false
+        wordCap = false
+        shiftArmed = false
     }
 
     /** Remember a committed word in the user dictionary, always stored as UEY so it is
@@ -217,6 +274,15 @@ class InputLogic(
 
     private fun capitalizeFirst(s: String): String =
         if (s.isEmpty()) s else s.substring(0, 1).uppercase(Locale.ROOT) + s.substring(1)
+
+    /** Case a Latin candidate for display: Caps Lock => ALL CAPS; word started with a
+     *  capital (auto-cap / one-shot shift) => only the first letter capitalised. */
+    private fun applyCase(s: String): String = when {
+        script == Script.UEY -> s
+        capsLock -> s.uppercase(Locale.ROOT)
+        wordCap -> capitalizeFirst(s)
+        else -> s
+    }
 
     private fun updateCandidates() {
         if (script == Script.WESTERN || buffer.isEmpty()) {
@@ -235,11 +301,9 @@ class InputLogic(
             rawFound
         }
         val corrections = if (found.isEmpty() && autoCorrect) dictionary.corrections(ueyPrefix) else emptyList()
-        val upper = shifted
         val items = (found + corrections).map { word ->
             if (script == Script.ULY) {
-                val latin = Transliterator.toLatin(word)
-                val disp = if (upper) latin.uppercase(Locale.ROOT) else latin
+                val disp = applyCase(Transliterator.toLatin(word))
                 Candidate(disp, disp)
             } else {
                 Candidate(word, word)

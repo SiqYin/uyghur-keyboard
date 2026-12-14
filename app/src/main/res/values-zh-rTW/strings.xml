@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Anar 鍵盤</string>
+    <string name="app_name">阿那禮輸入法</string>
 
-    <string name="settings_title">Anar 鍵盤設定</string>
+    <string name="settings_title">阿那禮輸入法</string>
     <string name="settings_theme">主題</string>
     <string name="settings_theme_light">淺色</string>
     <string name="settings_theme_dark">深色</string>
