@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main, feat/1.0.7-predict ]
+    branches: [ main ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -73,12 +73,12 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 1.0.6
+            Anar Keyboard 1.0.7
 
-            - Candidates now render and commit in UPPER CASE while Shift or Caps Lock is active (Latin Uyghur incl. e/o/u with diaeresis)
-            - Clipboard is now a dedicated full-height, scrollable panel with a Back button to return to the keyboard
-            - Includes the 1.0.5 UI rebuild: top pre-edit + candidate row, globe key (tap English<->Uyghur / long-press system picker), emoji panel, 4-row symbol/number pages, localised labels, LTR keyboard
-            - Native KenLM re-ranking + 138,072-word dictionary; auto-space / punctuation-eat / auto-correct
+            - NEW: language-model next-word (continuation) prediction. After you commit a word, the keyboard predicts the following words from context (native KenLM) and offers them in a row above the keyboard; tap to insert.
+            - Uses the bundled native KenLM char-trie model with an 8000-word frequency pool.
+            - Includes 1.0.6: candidates are UPPER CASE under Shift/Caps Lock; clipboard is a dedicated scrollable panel with a Back button.
+            - Includes 1.0.5 UI rebuild, five-language UI, light/dark/follow-system theme, auto-space / punctuation-eat / auto-correct.
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false
