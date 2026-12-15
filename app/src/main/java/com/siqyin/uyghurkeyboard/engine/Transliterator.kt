@@ -11,6 +11,7 @@ object Transliterator {
 
     private val ulyToUey: List<Pair<String, String>> = listOf(
         "ch" to "چ", "sh" to "ش", "zh" to "ژ", "gh" to "غ", "ng" to "ڭ",
+        "'" to "ئ", "\u2019" to "ئ", "\u02BC" to "ئ",
         "a" to "ا", "e" to "ە", "b" to "ب", "p" to "پ", "t" to "ت",
         "j" to "ج", "x" to "خ", "d" to "د", "r" to "ر", "z" to "ز",
         "s" to "س", "f" to "ف", "q" to "ق", "k" to "ك", "g" to "گ",
@@ -56,17 +57,21 @@ object Transliterator {
 
     fun toLatin(uey: String): String {
         val out = StringBuilder()
+        var index = 0
         for (ch in uey) {
             val mapped = ueyToUly[ch]
             if (mapped != null) {
                 out.append(mapped)
             } else if (ch == 'ئ') {
-                // hamza carrier: no Latin letter of its own
+                // Hamza: a word-initial carrier is dropped (vowel-initial word keeps just the
+                // vowel in ULY); a medial hamza is the Uyghur separator and becomes an apostrophe.
+                if (index > 0) out.append('\'')
             } else if (ch == '\u200c' || ch == '\u200d') {
                 // keep joiners out of the Latin form
             } else {
                 out.append(ch)
             }
+            index++
         }
         return out.toString()
     }

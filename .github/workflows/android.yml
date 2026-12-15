@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feat/1.0.9-hamza ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
