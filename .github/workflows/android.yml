@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [ main, feat/1.0.9-hamza ]
+    branches: [ main ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -73,14 +73,12 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 1.0.8
+            Anar Keyboard 1.0.9
 
-            - Fixed first-letter capitalisation: candidates and committed text are now "Uyghur" style (only the first letter capital, not ALL CAPS and not lowercase), incl. e/o/u with diaeresis -> E/O/U
-            - Word candidates and next-word predictions now re-insert a separating space if the previous auto-space was deleted (words never concatenate)
-            - Added a period "." key to the right of the space bar (left of the globe) on the Uyghur keyboards
-            - Delete key now works reliably (uses the DEL key event)
-            - Settings title now shows just the app name
-            - Includes 1.0.7 next-word prediction and 1.0.6 candidate/clipboard fixes
+            - Uyghur hamza separator: Latin (ULY) now renders a medial hamza as an apostrophe (e.g. da'im, a'ile, sen'et) and a new ' key types it; a word-initial hamza vowel is still written without the sign
+            - Traditional (UEY) keyboard: restored the independent hamza carrier key (space-right), as in Badam
+            - The separator participates in lookup / candidates / correction / next-word prediction (shared transliteration)
+            - Includes 1.0.8: first-letter capitalisation (Uyghur style), automatic space restore between words, period key, working delete key, title = app name
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false
