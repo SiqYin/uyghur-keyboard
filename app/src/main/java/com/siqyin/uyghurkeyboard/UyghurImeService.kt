@@ -3,6 +3,10 @@ package com.siqyin.uyghurkeyboard
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
@@ -15,18 +19,27 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.HorizontalScrollView
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import androidx.transition.Fade
+import androidx.transition.TransitionManager
 import com.siqyin.uyghurkeyboard.engine.Candidate
 import com.siqyin.uyghurkeyboard.engine.InputLogic
 import com.siqyin.uyghurkeyboard.engine.KenLmScorer
-import com.siqyin.uyghurkeyboard.engine.UyghurDictionary
 import com.siqyin.uyghurkeyboard.engine.Transliterator
+import com.siqyin.uyghurkeyboard.engine.UyghurDictionary
+import com.siqyin.uyghurkeyboard.keyboard.ClipboardEntry
+import com.siqyin.uyghurkeyboard.keyboard.ClipboardPanelView
+import com.siqyin.uyghurkeyboard.keyboard.ClipboardStore
 import com.siqyin.uyghurkeyboard.keyboard.EmojiPanelView
+import com.siqyin.uyghurkeyboard.keyboard.KbdToolbarView
 import com.siqyin.uyghurkeyboard.keyboard.KeyDef
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardLayouts
 import com.siqyin.uyghurkeyboard.keyboard.KeyboardView
+import com.siqyin.uyghurkeyboard.keyboard.TextEditingPanelView
 import com.siqyin.uyghurkeyboard.settings.SettingsActivity
 import com.siqyin.uyghurkeyboard.settings.SettingsStore
 import com.siqyin.uyghurkeyboard.ui.AppTheme
@@ -35,58 +48,55 @@ import com.siqyin.uyghurkeyboard.ui.Palette
 import java.util.ArrayDeque
 
 /**
- * Uyghur / Latin / English keyboard IME.
+ * Main IME Service for Anar Keyboard (v2.0.0).
  *
- * Top bar shows a pre-edit + candidate row while composing, or quick chips (script toggle,
- * clipboard, settings) when idle. The function-row globe key switches Uyghur <-> English on
- * tap and opens the system keyboard picker on long-press.
+ * Coordinates:
+ *  - Toolbar ([KbdToolbarView]): script toggle, tool icons, candidate bar, KenLM predictions
+ *  - Keyboard ([KeyboardView]): UEY, ULY, EN, Numbers, Symbols with Material You themes & popups
+ *  - Secondary panels: Emoji picker, Clipboard manager, Text editing pad, Expanded candidate grid
+ *  - Input state machine ([InputLogic]): smart hamza, apostrophe joining, 75ms space fix, auto-cap
  */
 class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic.Host {
 
     private enum class Screen { UYGHUR, ENGLISH }
-    private enum class Page { LETTERS, SYMBOLS, NUMBERS, EMOJI }
-    private enum class Panel { CANDIDATES, CLIPBOARD }
+    private enum class Page { LETTERS, SYMBOLS, NUMBERS, EMOJI, CLIPBOARD, EDITING }
 
     private lateinit var store: SettingsStore
     private lateinit var dictionary: UyghurDictionary
+    private lateinit var clipboardStore: ClipboardStore
     private lateinit var logic: InputLogic
 
     private var rootLayout: LinearLayout? = null
-    private var topBar: LinearLayout? = null
-    private var quickScroll: HorizontalScrollView? = null
-    private var scriptChip: TextView? = null
-    private var clipChip: TextView? = null
-    private var candidateBox: LinearLayout? = null
-    private var preeditView: TextView? = null
-    private var candidateRow: LinearLayout? = null
-    private var dividerView: View? = null
+    private var toolbar: KbdToolbarView? = null
+    private var bodyContainer: FrameLayout? = null
     private var keyboard: KeyboardView? = null
     private var emojiPanel: EmojiPanelView? = null
-    private var clipPanel: LinearLayout? = null
-    private var clipList: LinearLayout? = null
+    private var clipboardPanel: ClipboardPanelView? = null
+    private var editingPanel: TextEditingPanelView? = null
+    private var expandedCandidatesGrid: RecyclerView? = null
 
     private var screen = Screen.UYGHUR
     private var scriptUly = false
     private var page = Page.LETTERS
-    private var panel = Panel.CANDIDATES
+    private var candidatesExpanded = false
+    private var suppressPredictionsForTools = false
+
     private var lastCandidates: List<Candidate> = emptyList()
     private var lastShiftTime = 0L
-    private var capsLock = false
-
     private var clipboardManager: ClipboardManager? = null
-    private val clipHistory = ArrayDeque<String>()
     private val contextWords = ArrayDeque<String>()
 
-    private val punctuation = setOf("،", "؛", "؟", "۔", ",", ".", "!", "?", ";", ":", "…", "\"", "'")
+    private val punctuationSet = setOf("،", "؛", "؟", "۔", ",", ".", "!", "?", ";", ":", "…", "\"")
     private val sentenceEnd = setOf("۔", "؟", "!", "?", ".")
 
     override fun onCreate() {
         super.onCreate()
         store = SettingsStore(this)
         dictionary = UyghurDictionary(this)
+        clipboardStore = ClipboardStore(this)
         logic = InputLogic(dictionary, this)
         KenLmScorer.loadAsync(this)
-        setupClipboard()
+        setupClipboardListener()
     }
 
     override fun onCreateInputView(): View {
@@ -98,68 +108,82 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         }
         rootLayout = root
 
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(pal.barBackground)
-        }
-        topBar = top
+        val tb = KbdToolbarView(this).apply {
+            listener = object : KbdToolbarView.Listener {
+                override fun onToggleScript() {
+                    if (screen == Screen.ENGLISH) handleGlobeShort() else toggleScript()
+                    feedback()
+                }
 
-        val quick = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(3), dp(6), dp(3))
-        }
-        scriptChip = makeChip(pal) { toggleScript() }
-        clipChip = makeChip(pal) { toggleClipboard() }
-        val settingsChip = makeChip(pal) {
-            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-        settingsChip.text = "\u2699"
-        quick.addView(scriptChip, chipLp())
-        quick.addView(clipChip, chipLp())
-        quick.addView(settingsChip, chipLp())
-        quickScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(quick)
-        }
-        top.addView(quickScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                override fun onOpenEmoji() {
+                    togglePanel(Page.EMOJI)
+                    feedback()
+                }
 
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-        }
-        candidateBox = box
-        preeditView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-        }
-        box.addView(preeditView)
-        candidateRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val candScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(candidateRow)
-        }
-        box.addView(candScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        top.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                override fun onOpenClipboard() {
+                    togglePanel(Page.CLIPBOARD)
+                    feedback()
+                }
 
-        root.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                override fun onOpenEditing() {
+                    togglePanel(Page.EDITING)
+                    feedback()
+                }
 
-        dividerView = View(this).apply { setBackgroundColor(pal.divider) }
-        root.addView(dividerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+                override fun onOpenSettings() {
+                    startActivity(
+                        Intent(this@UyghurImeService, SettingsActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                    feedback()
+                }
 
-        keyboard = KeyboardView(this).apply {
+                override fun onPickCandidate(candidate: Candidate) {
+                    candidatesExpanded = false
+                    suppressPredictionsForTools = false
+                    logic.commitCandidate(candidate)
+                    showActivePanel()
+                    feedback()
+                }
+
+                override fun onPickPrediction(word: String) {
+                    commitPrediction(word)
+                }
+
+                override fun onToggleCandidateExpand() {
+                    if (lastCandidates.isEmpty()) return
+                    candidatesExpanded = !candidatesExpanded
+                    toolbar?.setExpanded(candidatesExpanded)
+                    if (candidatesExpanded) renderExpandedGrid(lastCandidates)
+                    showActivePanel()
+                    feedback()
+                }
+
+                override fun onBackToTools() {
+                    candidatesExpanded = false
+                    suppressPredictionsForTools = true
+                    toolbar?.showTools()
+                    showActivePanel()
+                    feedback()
+                }
+            }
+        }
+        toolbar = tb
+        root.addView(tb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val body = FrameLayout(this)
+        bodyContainer = body
+
+        val kv = KeyboardView(this).apply {
             listener = this@UyghurImeService
             palette = pal
             typeface = Fonts.load(this@UyghurImeService, store.font)
             labelOverrides = mapOf(KeyDef.CODE_SPACE to getString(R.string.key_space))
         }
-        root.addView(keyboard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        keyboard = kv
+        body.addView(kv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        emojiPanel = EmojiPanelView(this).apply {
+        val ep = EmojiPanelView(this).apply {
             visibility = View.GONE
             listener = object : EmojiPanelView.Listener {
                 override fun onEmojiSelected(emoji: String) {
@@ -167,74 +191,163 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
                     logic.commitRaw(emoji)
                     feedback()
                 }
-                override fun onReturnToLetters() { page = Page.LETTERS; refreshRows(); feedback() }
-                override fun onOpenSymbols() { page = Page.SYMBOLS; refreshRows(); feedback() }
+
+                override fun onReturnToLetters() {
+                    page = Page.LETTERS
+                    refreshRows()
+                    feedback()
+                }
+
+                override fun onOpenNumbers() {
+                    page = Page.NUMBERS
+                    refreshRows()
+                    feedback()
+                }
+
                 override fun onSpace() { logic.space(); feedback() }
                 override fun onBackspace() { logic.backspace(); feedback() }
-                override fun onEnter() { onEnter(); feedback() }
+                override fun onEnter() { handleEnter(); feedback() }
             }
         }
-        root.addView(emojiPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        emojiPanel = ep
+        body.addView(ep, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        clipPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val cp = ClipboardPanelView(this).apply {
             visibility = View.GONE
-            setBackgroundColor(pal.background)
-        }.also { cp ->
-            val header = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(6), dp(4), dp(6), dp(4))
+            listener = object : ClipboardPanelView.Listener {
+                override fun onPasteEntry(text: String) {
+                    currentInputConnection?.commitText(text, 1)
+                    clipboardStore.add(text)
+                    page = Page.LETTERS
+                    refreshRows()
+                    feedback()
+                }
+
+                override fun onBackToKeyboard() {
+                    page = Page.LETTERS
+                    refreshRows()
+                    feedback()
+                }
+
+                override fun onTogglePin(entry: ClipboardEntry) {
+                    clipboardStore.togglePin(entry)
+                    submitEntries(clipboardStore.list())
+                    feedback()
+                }
+
+                override fun onDeleteEntry(entry: ClipboardEntry) {
+                    clipboardStore.remove(entry)
+                    submitEntries(clipboardStore.list())
+                    feedback()
+                }
+
+                override fun onClearUnpinned() {
+                    clipboardStore.clearUnpinned()
+                    submitEntries(clipboardStore.list())
+                    feedback()
+                }
             }
-            header.addView(
-                TextView(this).apply {
-                    text = "\u2190 " + getString(R.string.key_letters)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                    setTextColor(pal.accent)
-                    setPadding(dp(10), dp(6), dp(10), dp(6))
-                    setOnClickListener { hideClipboard(); feedback() }
-                },
-            )
-            header.addView(
-                TextView(this).apply {
-                    text = getString(R.string.key_clipboard)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                    setTextColor(pal.text)
-                    setPadding(dp(10), dp(6), dp(10), dp(6))
-                },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            cp.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            val scroll = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = true }
-            clipList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(4), dp(6), dp(4)) }
-            scroll.addView(clipList, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            cp.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        root.addView(clipPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240)))
+        clipboardPanel = cp
+        body.addView(cp, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val tp = TextEditingPanelView(this).apply {
+            visibility = View.GONE
+            listener = object : TextEditingPanelView.Listener {
+                override fun onMoveLeft(select: Boolean) { moveDpad(KeyEvent.KEYCODE_DPAD_LEFT, select); feedback() }
+                override fun onMoveRight(select: Boolean) { moveDpad(KeyEvent.KEYCODE_DPAD_RIGHT, select); feedback() }
+                override fun onMoveUp(select: Boolean) { moveDpad(KeyEvent.KEYCODE_DPAD_UP, select); feedback() }
+                override fun onMoveDown(select: Boolean) { moveDpad(KeyEvent.KEYCODE_DPAD_DOWN, select); feedback() }
+                override fun onMoveHome(select: Boolean) { moveDpad(KeyEvent.KEYCODE_MOVE_HOME, select); feedback() }
+                override fun onMoveEnd(select: Boolean) { moveDpad(KeyEvent.KEYCODE_MOVE_END, select); feedback() }
+                override fun onSelectAll() {
+                    currentInputConnection?.performContextMenuAction(android.R.id.selectAll)
+                    feedback()
+                }
+                override fun onCut() {
+                    currentInputConnection?.performContextMenuAction(android.R.id.cut)
+                    resetSelectMode()
+                    feedback()
+                }
+                override fun onCopy() {
+                    currentInputConnection?.performContextMenuAction(android.R.id.copy)
+                    resetSelectMode()
+                    feedback()
+                }
+                override fun onPaste() {
+                    currentInputConnection?.performContextMenuAction(android.R.id.paste)
+                    resetSelectMode()
+                    feedback()
+                }
+                override fun onBackspace() {
+                    logic.backspace()
+                    feedback()
+                }
+                override fun onBackToKeyboard() {
+                    page = Page.LETTERS
+                    refreshRows()
+                    feedback()
+                }
+            }
+        }
+        editingPanel = tp
+        body.addView(tp, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val expGrid = RecyclerView(this).apply {
+            visibility = View.GONE
+            layoutManager = GridLayoutManager(context, 4)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            clipToPadding = false
+        }
+        expandedCandidatesGrid = expGrid
+        body.addView(expGrid, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         applyThemeAndPrefs()
         refreshRows()
-        showQuick()
+        syncToolbar()
         return root
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         logic.reset()
+        logic.fastUyghur = store.fastUyghur
         logic.autoSpace = store.autoSpace
-        contextWords.clear()
+        logic.smartSpaceFix = store.smartSpaceFix
+        logic.doubleSpacePeriod = store.doubleSpacePeriod
+        logic.autoCapitalize = store.autoCapitalize
         logic.autoCorrect = store.autoCorrect
         logic.rememberWords = store.rememberWords
+        contextWords.clear()
+
         screen = Screen.UYGHUR
         scriptUly = store.defaultLayout == "uly"
         page = Page.LETTERS
-        panel = Panel.CANDIDATES
+        candidatesExpanded = false
+        suppressPredictionsForTools = false
         lastShiftTime = 0L
+
+        keyboard?.imeAction = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         applyThemeAndPrefs()
         refreshRows()
-        showQuick()
-        // Auto-capitalise: "press Shift once" as the keyboard appears (Latin scripts only).
-        if (store.autoCapitalize && canCapitalize()) logic.armShift()
+        logic.refreshAutoCap()
+        syncToolbar()
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if ((oldSelStart != newSelStart || oldSelEnd != newSelEnd) && !logic.hasComposing()) {
+            logic.onCursorMoved()
+        }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -242,78 +355,120 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         super.onFinishInputView(finishingInput)
     }
 
-    private fun canCapitalize(): Boolean = screen == Screen.ENGLISH || (screen == Screen.UYGHUR && scriptUly)
-
     private fun applyThemeAndPrefs() {
         val pal = AppTheme.palette(this, store.themeMode)
         rootLayout?.setBackgroundColor(pal.background)
-        topBar?.setBackgroundColor(pal.barBackground)
-        dividerView?.setBackgroundColor(pal.divider)
-        preeditView?.setTextColor(pal.accent)
+        toolbar?.applyPalette(pal)
         keyboard?.apply {
             palette = pal
             typeface = Fonts.load(this@UyghurImeService, store.font)
+            heightScale = store.keyboardHeightScale()
+            showNumberRow = store.showNumberRow
+            showPreviewPopup = store.keyPopupPreview
             labelOverrides = mapOf(KeyDef.CODE_SPACE to getString(R.string.key_space))
         }
         emojiPanel?.applyPalette(pal)
-        updateChips(pal)
+        clipboardPanel?.applyPalette(pal)
+        editingPanel?.applyPalette(pal)
+        expandedCandidatesGrid?.setBackgroundColor(pal.background)
+        syncToolbarState()
     }
 
-    private fun updateChips(pal: Palette) {
-        scriptChip?.apply {
-            text = if (scriptUly) "ULY" else "UEY"
-            visibility = if (screen == Screen.UYGHUR && page == Page.LETTERS) View.VISIBLE else View.GONE
-            setTextColor(pal.accent)
-            background = pill(pal.chipBackground, dp(14).toFloat())
+    private fun syncToolbarState() {
+        val tool = when (page) {
+            Page.EMOJI -> KbdToolbarView.ActiveTool.EMOJI
+            Page.CLIPBOARD -> KbdToolbarView.ActiveTool.CLIPBOARD
+            Page.EDITING -> KbdToolbarView.ActiveTool.EDITING
+            else -> KbdToolbarView.ActiveTool.NONE
         }
-        clipChip?.apply {
-            text = "\uD83D\uDCCB"
-            setTextColor(pal.accent)
-            background = pill(pal.chipBackground, dp(14).toFloat())
-        }
+        toolbar?.setState(screen == Screen.UYGHUR, scriptUly, tool)
     }
 
     private fun refreshRows() {
         val kv = keyboard ?: return
-        val ep = emojiPanel
-        val rowCount = 4
-        ep?.setPanelHeight(dp(52 * rowCount + 5 * 4))
-        if (page == Page.EMOJI) {
-            kv.visibility = View.GONE
-            ep?.visibility = View.VISIBLE
-            return
-        }
-        ep?.visibility = View.GONE
-        kv.visibility = View.VISIBLE
         logic.script = when {
             screen == Screen.ENGLISH -> InputLogic.Script.WESTERN
             scriptUly -> InputLogic.Script.ULY
             else -> InputLogic.Script.UEY
         }
-        kv.rows = when (page) {
+        val baseRows = when (page) {
             Page.SYMBOLS -> KeyboardLayouts.SYMBOLS
             Page.NUMBERS -> KeyboardLayouts.NUMBERS
             else -> when (screen) {
-                Screen.ENGLISH -> KeyboardLayouts.EN
-                Screen.UYGHUR -> if (scriptUly) KeyboardLayouts.ULY else KeyboardLayouts.UEY
+                Screen.ENGLISH -> KeyboardLayouts.EN_BASE
+                Screen.UYGHUR -> if (scriptUly) KeyboardLayouts.ULY_BASE else KeyboardLayouts.UEY_BASE
             }
         }
+        val finalRows = if (page == Page.LETTERS) {
+            KeyboardLayouts.withOptionalNumberRow(baseRows, store.showNumberRow)
+        } else {
+            baseRows
+        }
+        kv.rows = finalRows
         kv.shifted = logic.isShifted()
+        kv.capsLock = logic.isCapsLock()
+
+        val panelH = kv.computeDesiredHeightPx()
+        emojiPanel?.setPanelHeight(panelH)
+        clipboardPanel?.setPanelHeight(panelH)
+        editingPanel?.setPanelHeight(panelH)
+        expandedCandidatesGrid?.layoutParams = (expandedCandidatesGrid?.layoutParams as? FrameLayout.LayoutParams)?.apply {
+            height = panelH
+        }
+
+        if (page == Page.CLIPBOARD) {
+            clipboardPanel?.submitEntries(clipboardStore.list())
+        }
+        if (page == Page.EDITING) {
+            editingPanel?.resetSelectMode()
+        }
+        syncToolbarState()
+        showActivePanel()
     }
 
+    private fun showActivePanel() {
+        bodyContainer?.let { bc ->
+            TransitionManager.beginDelayedTransition(bc, Fade().apply { duration = 80L })
+        }
+        if (candidatesExpanded && lastCandidates.isNotEmpty()) {
+            keyboard?.visibility = View.GONE
+            emojiPanel?.visibility = View.GONE
+            clipboardPanel?.visibility = View.GONE
+            editingPanel?.visibility = View.GONE
+            expandedCandidatesGrid?.visibility = View.VISIBLE
+            return
+        }
+        expandedCandidatesGrid?.visibility = View.GONE
+        keyboard?.visibility = if (page == Page.LETTERS || page == Page.SYMBOLS || page == Page.NUMBERS) View.VISIBLE else View.GONE
+        emojiPanel?.visibility = if (page == Page.EMOJI) View.VISIBLE else View.GONE
+        clipboardPanel?.visibility = if (page == Page.CLIPBOARD) View.VISIBLE else View.GONE
+        editingPanel?.visibility = if (page == Page.EDITING) View.VISIBLE else View.GONE
+    }
+
+    private fun togglePanel(target: Page) {
+        candidatesExpanded = false
+        toolbar?.setExpanded(false)
+        logic.commitPending()
+        page = if (page == target) Page.LETTERS else target
+        refreshRows()
+        syncToolbar()
+    }
+
+    // MARK: KeyboardView.Listener
+
     override fun onKeyTap(key: KeyDef) {
+        suppressPredictionsForTools = false
         when (key.code) {
             KeyDef.CODE_SHIFT -> handleShift()
             KeyDef.CODE_DELETE -> logic.backspace()
             KeyDef.CODE_SPACE -> logic.space()
-            KeyDef.CODE_ENTER -> onEnter()
+            KeyDef.CODE_ENTER -> handleEnter()
             KeyDef.CODE_SYMBOLS -> { logic.commitPending(); page = Page.SYMBOLS; refreshRows() }
             KeyDef.CODE_NUMBERS -> { logic.commitPending(); page = Page.NUMBERS; refreshRows() }
             KeyDef.CODE_ABC -> { logic.commitPending(); page = Page.LETTERS; refreshRows() }
-            KeyDef.CODE_SYMBOL_COMMA -> handleChar("،")
             KeyDef.CODE_ZWNJ -> logic.commitRaw("\u200c")
             KeyDef.CODE_LANG -> handleGlobeShort()
-            KeyDef.CODE_EMOJI -> { logic.commitPending(); page = if (page == Page.EMOJI) Page.LETTERS else Page.EMOJI; refreshRows() }
+            KeyDef.CODE_EMOJI -> { togglePanel(Page.EMOJI); return }
             else -> handleCharacterKey(key)
         }
         feedback()
@@ -327,6 +482,22 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             return true
         }
         return false
+    }
+
+    override fun onCursorMove(delta: Int) {
+        val conn = currentInputConnection ?: return
+        logic.commitPending()
+        val keyCode = if (delta > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+        repeat(kotlin.math.abs(delta)) {
+            conn.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            conn.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        }
+        feedback()
+    }
+
+    override fun onDeleteWord() {
+        logic.clearComposingOrDeleteWord()
+        feedback()
     }
 
     private fun handleShift() {
@@ -345,16 +516,28 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic.commitPending()
         screen = if (screen == Screen.UYGHUR) Screen.ENGLISH else Screen.UYGHUR
         page = Page.LETTERS
+        candidatesExpanded = false
+        logic.script = when {
+            screen == Screen.ENGLISH -> InputLogic.Script.WESTERN
+            scriptUly -> InputLogic.Script.ULY
+            else -> InputLogic.Script.UEY
+        }
         logic.clearShift()
         refreshRows()
-        showQuick()
+        logic.refreshAutoCap()
+        syncToolbar()
     }
 
     private fun toggleScript() {
         logic.commitPending()
         scriptUly = !scriptUly
+        page = Page.LETTERS
+        candidatesExpanded = false
+        logic.script = if (scriptUly) InputLogic.Script.ULY else InputLogic.Script.UEY
+        logic.clearShift()
         refreshRows()
-        showQuick()
+        logic.refreshAutoCap()
+        syncToolbar()
     }
 
     private fun handleCharacterKey(key: KeyDef) {
@@ -363,31 +546,32 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             return
         }
         if (screen == Screen.ENGLISH) {
-            val text = if (logic.isShifted() && key.upper != null) key.upper else key.output
-            currentInputConnection?.commitText(text, 1)
-            if (!logic.isCapsLock()) logic.clearShift()
+            if (key.output in punctuationSet) {
+                logic.punctuation(key.output, key.output in sentenceEnd)
+            } else {
+                logic.typeLetter(key.output)
+            }
             return
         }
-        // Uyghur letters
-        val text = if (store.fastUyghur && key.fastOutput != null && logic.script == InputLogic.Script.UEY) {
-            key.fastOutput
-        } else {
-            key.output
+        // On Uyghur letter pages, commas and periods act as punctuation while ULY apostrophe (')
+        // stays inside the composing word buffer as a phonetic separator (e.g. n'ay).
+        if (key.output in punctuationSet) {
+            logic.punctuation(key.output, key.output in sentenceEnd)
+            return
         }
-        logic.typeLetter(text)
-
+        logic.typeLetter(key.output)
     }
 
     private fun handleChar(text: String) {
-        if (text.length == 1 && text in punctuation) {
+        if (text.length == 1 && (text in punctuationSet || text == "'")) {
             logic.punctuation(text, text in sentenceEnd)
         } else {
             logic.commitRaw(text)
         }
     }
 
-    private fun onEnter() {
-        logic.commitPending()
+    private fun handleEnter() {
+        logic.enter()
         val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
         val conn = currentInputConnection ?: return
         if (action != null && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
@@ -397,10 +581,13 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         }
     }
 
+    // MARK: InputLogic.Host
+
     override fun inputConnection(): android.view.inputmethod.InputConnection? = currentInputConnection
 
     override fun onShiftChanged(shifted: Boolean) {
-        keyboard?.shifted = shifted
+        keyboard?.shifted = logic.isShifted()
+        keyboard?.capsLock = logic.isCapsLock()
     }
 
     override fun onWordCommitted(word: String) {
@@ -415,177 +602,116 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     override fun onCandidatesChanged(items: List<Candidate>) {
         lastCandidates = items
         if (!logic.hasComposing()) {
-            refreshPredictions()
+            candidatesExpanded = false
+            toolbar?.setExpanded(false)
+            showActivePanel()
+        }
+        syncToolbar()
+    }
+
+    private fun syncToolbar() {
+        val tb = toolbar ?: return
+        if (logic.hasComposing()) {
+            tb.showCandidates(logic.currentRaw(), lastCandidates, expandable = lastCandidates.size > 4)
             return
         }
-        panel = Panel.CANDIDATES
-        renderCandidates()
-    }
-
-    private fun showQuick() {
-        candidateBox?.visibility = View.GONE
-        updateChips(AppTheme.palette(this, store.themeMode))
-        refreshPredictions()
-    }
-
-    private fun renderCandidates() {
-        val row = candidateRow ?: return
-        candidateBox?.visibility = View.VISIBLE
-        row.removeAllViews()
-        preeditView?.apply {
-            text = logic.currentRaw()
-            visibility = if (logic.currentRaw().isEmpty()) View.GONE else View.VISIBLE
-        }
-        val pal = AppTheme.palette(this, store.themeMode)
-        for ((index, item) in lastCandidates.withIndex()) {
-            val tv = TextView(this).apply {
-                text = item.display
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-                setTextColor(if (index == 0) pal.accent else pal.text)
-                setPadding(dp(12), dp(6), dp(12), dp(6))
-                if (index == 0) background = pill(pal.chipBackground, dp(10).toFloat())
-                setOnClickListener {
-                    logic.commitCandidate(item)
-
-                }
-            }
-            row.addView(tv)
-        }
-    }
-
-    private fun refreshPredictions() {
-        val box = candidateBox ?: return
-        if (logic.hasComposing()) return
-        if (!KenLmScorer.isReady() || contextWords.isEmpty()) {
-            box.visibility = View.GONE
+        if (suppressPredictionsForTools || !store.nextWordPrediction || screen != Screen.UYGHUR ||
+            !KenLmScorer.isReady() || contextWords.isEmpty() || page != Page.LETTERS
+        ) {
+            tb.showTools()
             return
         }
         val pool = dictionary.topWords(2500)
         val preds = KenLmScorer.predict(contextWords.toList(), pool).take(8)
         if (preds.isEmpty()) {
-            box.visibility = View.GONE
-            return
-        }
-        val row = candidateRow ?: return
-        box.visibility = View.VISIBLE
-        preeditView?.visibility = View.GONE
-        row.removeAllViews()
-        val pal = AppTheme.palette(this, store.themeMode)
-        for ((index, pair) in preds.withIndex()) {
-            val display = if (scriptUly) Transliterator.toLatin(pair.first) else pair.first
-            val tv = TextView(this).apply {
-                text = display
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-                setTextColor(if (index == 0) pal.accent else pal.text)
-                setPadding(dp(12), dp(6), dp(12), dp(6))
-                if (index == 0) background = pill(pal.chipBackground, dp(10).toFloat())
-                setOnClickListener { commitPrediction(pair.first) }
+            tb.showTools()
+        } else {
+            val words = preds.map { pair ->
+                if (scriptUly) Transliterator.toLatin(pair.first) else pair.first
             }
-            row.addView(tv)
+            tb.showPredictions(words)
         }
     }
 
-    private fun commitPrediction(ueyWord: String) {
-        val display = if (scriptUly) Transliterator.toLatin(ueyWord) else ueyWord
-        logic.ensureLeadingSpace()
-        currentInputConnection?.commitText("$display ", 1)
+    private fun commitPrediction(displayWord: String) {
+        val ueyWord = if (scriptUly) Transliterator.toUyghur(displayWord) else displayWord
+        logic.ensureLeadingSpaceForIdle()
+        currentInputConnection?.commitText("$displayWord ", 1)
         contextWords.addLast(ueyWord)
         while (contextWords.size > 4) contextWords.removeFirst()
-        refreshPredictions()
+        suppressPredictionsForTools = false
+        syncToolbar()
         feedback()
     }
 
-    private fun toggleClipboard() {
-        if (clipPanel?.visibility == View.VISIBLE) {
-            hideClipboard()
-            return
-        }
-        logic.commitPending()
-        keyboard?.visibility = View.GONE
-        emojiPanel?.visibility = View.GONE
-        candidateBox?.visibility = View.GONE
-
-        clipPanel?.visibility = View.VISIBLE
-        renderClipboard()
-    }
-
-    private fun hideClipboard() {
-        clipPanel?.visibility = View.GONE
-        page = Page.LETTERS
-        refreshRows()
-        showQuick()
-    }
-
-    private fun renderClipboard() {
-        val list = clipList ?: return
-        list.removeAllViews()
+    private fun renderExpandedGrid(items: List<Candidate>) {
+        val rv = expandedCandidatesGrid ?: return
         val pal = AppTheme.palette(this, store.themeMode)
-        if (clipHistory.isEmpty()) {
-            list.addView(
-                TextView(this).apply {
-                    text = "\u2014"
-                    setTextColor(pal.text)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                    setPadding(dp(14), dp(10), dp(14), dp(10))
-                },
-            )
-        } else {
-            for (clip in clipHistory) {
-                list.addView(
-                    TextView(this).apply {
-                        text = clip
-                        setTextColor(pal.text)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                        setPadding(dp(14), dp(10), dp(14), dp(10))
-                        background = pill(pal.key, dp(8).toFloat())
-                        setOnClickListener {
-                            currentInputConnection?.commitText(clip, 1)
-                            hideClipboard()
-                        }
-                    },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                        .apply { topMargin = dp(4) },
-                )
+        rv.adapter = object : RecyclerView.Adapter<CandGridVH>() {
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandGridVH {
+                val tv = TextView(parent.context).apply {
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
+                    setPadding(dp(8), dp(10), dp(8), dp(10))
+                    layoutParams = RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply {
+                        setMargins(dp(3), dp(3), dp(3), dp(3))
+                    }
+                }
+                return CandGridVH(tv)
             }
-        }
-    }
 
-    @Suppress("DEPRECATION")
-    private fun setupClipboard() {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        clipboardManager = cm
-        val raw = getSharedPreferences("clip", Context.MODE_PRIVATE).getString("history", "") ?: ""
-        clipHistory.clear()
-        if (raw.isNotEmpty()) for (part in raw.split("\u0001")) if (part.isNotBlank()) clipHistory.addLast(part)
-        cm.addPrimaryClipChangedListener {
-            val clip = cm.primaryClip
-            if (clip != null && clip.itemCount > 0) {
-                val text = clip.getItemAt(0).coerceToText(this).toString()
-                if (text.isNotBlank()) {
-                    clipHistory.remove(text)
-                    clipHistory.addFirst(text)
-                    while (clipHistory.size > 20) clipHistory.removeLast()
-                    getSharedPreferences("clip", Context.MODE_PRIVATE).edit()
-                        .putString("history", clipHistory.joinToString("\u0001")).apply()
+            override fun getItemCount(): Int = items.size
+
+            override fun onBindViewHolder(holder: CandGridVH, position: Int) {
+                val cand = items[position]
+                holder.tv.text = cand.display
+                holder.tv.typeface = if (position == 0) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                holder.tv.setTextColor(if (position == 0) pal.chipActiveText else pal.text)
+                val bg = GradientDrawable().apply {
+                    setColor(if (position == 0) pal.chipActiveBackground else pal.cardBackground)
+                    cornerRadius = dp(9).toFloat()
+                    setStroke(dp(1), pal.cardStroke)
+                }
+                holder.tv.background = RippleDrawable(ColorStateList.valueOf(pal.keyPressed), bg, bg)
+                holder.tv.setOnClickListener {
+                    candidatesExpanded = false
+                    toolbar?.setExpanded(false)
+                    logic.commitCandidate(cand)
+                    showActivePanel()
+                    feedback()
                 }
             }
         }
     }
 
-    private fun makeChip(pal: Palette, onClick: () -> Unit): TextView = TextView(this).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        setTextColor(pal.text)
-        setPadding(dp(12), dp(5), dp(12), dp(5))
-        setOnClickListener { onClick() }
+    private class CandGridVH(val tv: TextView) : RecyclerView.ViewHolder(tv)
+
+    private fun moveDpad(keyCode: Int, select: Boolean) {
+        val conn = currentInputConnection ?: return
+        val meta = if (select) KeyEvent.META_SHIFT_ON else 0
+        conn.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
+        conn.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, keyCode, 0, meta))
     }
 
-    private fun chipLp(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT,
-    ).apply { marginEnd = dp(8) }
-
-    private fun pill(color: Int, radius: Float): android.graphics.drawable.GradientDrawable =
-        android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = radius }
+    private fun setupClipboardListener() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboardManager = cm
+        cm.addPrimaryClipChangedListener {
+            val clip = cm.primaryClip
+            if (clip != null && clip.itemCount > 0) {
+                val text = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
+                if (text.isNotBlank()) {
+                    clipboardStore.add(text)
+                    if (page == Page.CLIPBOARD) {
+                        clipboardPanel?.submitEntries(clipboardStore.list())
+                    }
+                }
+            }
+        }
+    }
 
     @Suppress("DEPRECATION")
     private fun feedback() {

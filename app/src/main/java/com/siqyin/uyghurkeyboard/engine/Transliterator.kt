@@ -3,9 +3,12 @@ package com.siqyin.uyghurkeyboard.engine
 /**
  * UEY (Arabic script) <-> ULY (Latin) transliteration.
  *
- * ULY -> UEY uses longest-match (ch, sh, zh, gh, ng before single letters).
- * UEY -> ULY emits the Latin sequence for each Arabic letter; hamza carriers (ئ)
- * are dropped, which is the usual ULY convention.
+ * ULY -> UEY uses longest-match (ch, sh, zh, gh, ng before single letters) and maps
+ * word-initial vowels and apostrophe separators (' / ’ / ʼ) cleanly to U+0626 (ئ)
+ * without ever duplicating ئ on adjacent input (e.g. n'ay -> نئاي, 'ana -> ئانا).
+ *
+ * UEY -> ULY drops a word-initial hamza carrier (ئانا -> ana) and renders medial
+ * hamza as an ASCII apostrophe (نئاي -> n'ay, سائەت -> sa'et).
  */
 object Transliterator {
 
@@ -32,7 +35,7 @@ object Transliterator {
 
     fun toUyghur(latin: String): String {
         if (latin.isEmpty()) return latin
-        val out = StringBuilder()
+        val out = StringBuilder(latin.length + 2)
         var i = 0
         var first = true
         while (i < latin.length) {
@@ -40,8 +43,12 @@ object Transliterator {
             for ((latinForm, uey) in ulyToUey) {
                 if (latin.regionMatches(i, latinForm, 0, latinForm.length, ignoreCase = true)) {
                     val isVowel = latinForm.length == 1 && latinForm[0] in "aeiouöüë"
-                    if (first && isVowel) out.append('ئ')
-                    out.append(uey)
+                    if (first && isVowel) {
+                        out.append('ئ')
+                    }
+                    if (!(uey == "ئ" && out.isNotEmpty() && out[out.length - 1] == 'ئ')) {
+                        out.append(uey)
+                    }
                     i += latinForm.length
                     matched = true
                     first = false
@@ -56,19 +63,15 @@ object Transliterator {
     }
 
     fun toLatin(uey: String): String {
-        val out = StringBuilder()
+        val out = StringBuilder(uey.length + 2)
         var index = 0
         for (ch in uey) {
             val mapped = ueyToUly[ch]
             if (mapped != null) {
                 out.append(mapped)
             } else if (ch == 'ئ') {
-                // Hamza: a word-initial carrier is dropped (vowel-initial word keeps just the
-                // vowel in ULY); a medial hamza is the Uyghur separator and becomes an apostrophe.
                 if (index > 0) out.append('\'')
-            } else if (ch == '\u200c' || ch == '\u200d') {
-                // keep joiners out of the Latin form
-            } else {
+            } else if (ch != '\u200c' && ch != '\u200d') {
                 out.append(ch)
             }
             index++

@@ -1,30 +1,75 @@
 <resources>
     <string name="app_name">阿那禮輸入法</string>
+    <string name="app_subtitle">維吾爾語 &amp; 拉丁維文離線輸入法</string>
 
     <string name="settings_title">阿那禮輸入法</string>
-    <string name="settings_theme">主題</string>
+    <string name="settings_setup_card_title">輸入法狀態</string>
+    <string name="settings_status_ready">已啟用並啟用中</string>
+    <string name="settings_status_enabled_not_default">已啟用（未設為目前輸入法）</string>
+    <string name="settings_status_disabled">尚未於系統中啟用</string>
+    <string name="settings_enable_hint">請先在系統設定中啟用阿那禮輸入法，再切換為目前鍵盤。</string>
+    <string name="settings_open_ime_settings">前往啟用輸入法</string>
+    <string name="settings_switch_ime">切換輸入法</string>
+
+    <string name="settings_section_default_layout">預設輸入方案</string>
+    <string name="settings_layout_uey">傳統維文 (UEY)</string>
+    <string name="settings_layout_uly">拉丁維文 (ULY)</string>
+    <string name="settings_layout_footer">在鍵盤工具列點擊方案切換也可隨時臨時變更。</string>
+
+    <string name="settings_section_appearance">外觀與鍵盤版面</string>
+    <string name="settings_theme">鍵盤配色主題</string>
+    <string name="settings_theme_system">跟隨系統</string>
     <string name="settings_theme_light">淺色</string>
     <string name="settings_theme_dark">深色</string>
     <string name="settings_theme_eyecare">護眼</string>
-    <string name="settings_theme_system">跟隨系統</string>
     <string name="settings_height">鍵盤高度</string>
+    <string name="settings_height_compact">緊湊</string>
+    <string name="settings_height_short">偏矮</string>
+    <string name="settings_height_standard">標準</string>
+    <string name="settings_height_tall">偏高</string>
+    <string name="settings_height_extra_tall">加高</string>
+    <string name="settings_font">維文字型</string>
+    <string name="settings_font_system">系統預設字型</string>
+    <string name="settings_font_preview_sample">ئانا تىلىم — ئانار كىرگۈزگۈچ</string>
+    <string name="settings_number_row">頂部顯示數字列</string>
+    <string name="settings_number_row_desc">在字母區上方常駐 1–0 數字按鍵</string>
+    <string name="settings_key_popup">按鍵氣泡預覽</string>
+    <string name="settings_key_popup_desc">按下按鍵時於上方彈出字元氣泡預覽</string>
+
+    <string name="settings_section_input">維語輸入與智慧輔助</string>
+    <string name="settings_transliterate">智慧喉塞音 / 快速維語 (ئ)</string>
+    <string name="settings_transliterate_desc">詞首母音自動加 ئ；點擊獨立 ئ 鍵後接母音直接拼合為獨立音節，不會重複兩個 ئ</string>
+    <string name="settings_auto_space">詞間自動空格</string>
+    <string name="settings_auto_space_desc">選詞上欄及部分標點後自動補齊空格</string>
+    <string name="settings_smart_space_fix">誤按空格自動糾錯</string>
+    <string name="settings_smart_space_fix_desc">詞後已有自動空格時，誤按一次空格先向右閃一格（75ms）再迅速回位；連按第 2 次正常空格</string>
+    <string name="settings_double_space_period">雙擊空格輸入句號</string>
+    <string name="settings_double_space_period_desc">空閒狀態連按兩次空格自動替換為句號加空格</string>
+    <string name="settings_auto_capitalize">句首自動大寫（ULY / 英文）</string>
+    <string name="settings_auto_capitalize_desc">在句首自動開啟虛擬鍵盤 Shift（含 ë / ö / ü 首字母變體）</string>
+    <string name="settings_auto_correct">拼寫容錯與自動糾錯</string>
+    <string name="settings_auto_correct_desc">無精確前綴匹配時提供編輯距離糾錯與省略 ئ 容錯候選</string>
+    <string name="settings_next_word_prediction">下一詞語言模型預測</string>
+    <string name="settings_next_word_prediction_desc">空閒時基於 KenLM 上下文模型預測後續詞</string>
+    <string name="settings_remember_words">輸入記憶（自造詞學習）</string>
+    <string name="settings_remember_words_desc">記住常用輸入詞彙並提升排序權重</string>
+
+    <string name="settings_section_feedback">觸感與音效</string>
     <string name="settings_vibrate">按鍵震動</string>
-    <string name="settings_sound">按鍵音</string>
-    <string name="settings_default_layout">預設鍵盤</string>
-    <string name="settings_layout_uey">傳統維文（UEY）</string>
-    <string name="settings_layout_uly">拉丁維文（ULY）</string>
-    <string name="settings_transliterate">快速維語（元音自動加 ئ）</string>
-    <string name="settings_auto_space">自動空格</string>
-    <string name="settings_auto_capitalize">自動首字母大寫（含 ë/ö/ü 變體）</string>
-    <string name="settings_auto_correct">自動糾錯（拼寫糾正）</string>
-    <string name="settings_number_row">顯示數字列</string>
-    <string name="settings_remember_words">輸入記憶（記住我輸入的詞）</string>
-    <string name="settings_font">字型</string>
-    <string name="settings_font_system">系統字型</string>
-    <string name="settings_clear_user_dict">清空使用者詞庫</string>
-    <string name="settings_clear_done">已清空</string>
-    <string name="settings_enable_hint">請在系統設定 → 語言與輸入法 → 鍵盤 中啟用並切換本輸入法。</string>
-    <string name="settings_open_ime_settings">開啟輸入法設定</string>
+    <string name="settings_sound">按鍵音效</string>
+
+    <string name="settings_section_data">詞庫與出廠設定</string>
+    <string name="settings_clear_user_dict">清空使用者記憶詞庫</string>
+    <string name="settings_clear_confirm_title">確認清空使用者詞庫？</string>
+    <string name="settings_clear_confirm_msg">將清除本地累積的個人輸入記憶詞頻，不影響內建基礎詞典。</string>
+    <string name="settings_clear_done">使用者詞庫已清空</string>
+    <string name="settings_reset_defaults">恢復出廠設定</string>
+    <string name="settings_reset_confirm_title">恢復出廠設定？</string>
+    <string name="settings_reset_confirm_msg">將配色主題、鍵盤版面與高度、智慧輔助及觸感音效全部恢復為預設值。</string>
+    <string name="settings_reset_done">已恢復出廠設定</string>
+    <string name="settings_footer_realtime">本頁所有設定修改後自動即時儲存並於鍵盤生效，無需額外重新套用。</string>
+    <string name="dialog_confirm">確認</string>
+    <string name="dialog_cancel">取消</string>
 
     <string name="subtype_uyghur">維吾爾語</string>
     <string name="key_space">空白鍵</string>
@@ -34,4 +79,14 @@
     <string name="key_symbols">符號</string>
     <string name="key_letters">字母</string>
     <string name="key_clipboard">剪貼簿</string>
+    <string name="clipboard_empty">尚無剪貼簿記錄\n複製文字後將自動收錄於此</string>
+    <string name="clipboard_clear_unpinned">清除未釘選項目</string>
+    <string name="clipboard_cleared">已清理剪貼簿</string>
+    <string name="text_editing_title">文字編輯</string>
+    <string name="edit_select">選取</string>
+    <string name="edit_select_all">全選</string>
+    <string name="edit_cut">剪下</string>
+    <string name="edit_copy">複製</string>
+    <string name="edit_paste">貼上</string>
+    <string name="emoji_recent_empty">最近使用的 Emoji 將顯示於此</string>
 </resources>

@@ -1,125 +1,907 @@
 package com.siqyin.uyghurkeyboard.settings
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.Spinner
-import android.widget.Switch
-import android.widget.Toast
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.NestedScrollView
+import com.google.android.material.R as MaterialR
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.snackbar.Snackbar
 import com.siqyin.uyghurkeyboard.R
+import com.siqyin.uyghurkeyboard.ui.AnarColorTokens
 import com.siqyin.uyghurkeyboard.ui.AppTheme
+import com.siqyin.uyghurkeyboard.ui.ContinuousSegmentSlider
+import com.siqyin.uyghurkeyboard.ui.FontOption
 import com.siqyin.uyghurkeyboard.ui.Fonts
+import com.siqyin.uyghurkeyboard.ui.PillSegmentedToggle
+import kotlin.math.roundToInt
 
+/**
+ * Material You settings interface inspired by Fcitx5 Android & modern M3 system preferences.
+ * Every control persists directly to SettingsStore and applies to the IME in real time.
+ */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var store: SettingsStore
+    private lateinit var rootScroll: NestedScrollView
+    private lateinit var mainContainer: LinearLayout
+
+    // Status card views updated on onResume
+    private lateinit var statusBadge: TextView
+    private lateinit var statusIcon: ImageView
+    private lateinit var statusHint: TextView
+    private lateinit var btnSwitchIme: MaterialButton
+
+    // Stateful controls synced on Reset to Defaults
+    private lateinit var layoutToggle: PillSegmentedToggle
+    private lateinit var themeSlider: ContinuousSegmentSlider
+    private lateinit var heightSlider: ContinuousSegmentSlider
+    private lateinit var fontNameView: TextView
+    private lateinit var fontPreviewView: TextView
+
+    private val switchSyncCallbacks = mutableListOf<() -> Unit>()
+    private var suppressSwitchCallbacks = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         store = SettingsStore(this)
         AppTheme.apply(store.themeMode)
-        setContentView(R.layout.activity_settings)
+        DynamicColors.applyToActivityIfAvailable(this)
+        super.onCreate(savedInstanceState)
 
-        // Uyghur (rtl) mirrors the settings UI; the keyboard view is self-drawn and is
-        // intentionally NOT mirrored, so this only affects the settings screen.
-        @Suppress("DEPRECATION")
-        val langCode = resources.configuration.locale?.language ?: "en"
-        if (langCode == "ug") {
-            window.decorView.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (resources.configuration.locales[0]?.language == "ug") {
+            window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
 
-        val themeSpinner = findViewById<Spinner>(R.id.spTheme)
-        val layouts = listOf(
-            getString(R.string.settings_theme_system),
-            getString(R.string.settings_theme_light),
-            getString(R.string.settings_theme_dark),
+        buildUi()
+        refreshStatusCard()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStatusCard()
+    }
+
+    private fun buildUi() {
+        val surfaceBg = MaterialColors.getColor(
+            this,
+            android.R.attr.colorBackground,
+            AnarColorTokens.resolveSurfaceContainerLow(this)
         )
-        val themeValues = listOf("system", "light", "dark")
-        themeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, layouts)
-        themeSpinner.setSelection(themeValues.indexOf(store.themeMode).coerceAtLeast(0))
-        themeSpinner.onItemSelectedListener = SimpleItemSelected { position ->
-            val mode = themeValues.getOrElse(position) { "system" }
-            if (mode != store.themeMode) {
-                store.themeMode = mode
-                AppTheme.apply(mode)
+
+        rootScroll = NestedScrollView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(surfaceBg)
+            isFillViewport = true
+            clipToPadding = false
+        }
+
+        mainContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setPadding(dp(16), dp(12), dp(16), dp(36))
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootScroll) { _, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            mainContainer.setPadding(
+                dp(16) + sysBars.left,
+                dp(16) + sysBars.top,
+                dp(16) + sysBars.right,
+                dp(36) + sysBars.bottom
+            )
+            insets
+        }
+
+        mainContainer.addView(buildHeroHeader())
+        mainContainer.addView(buildStatusCard())
+
+        // Section: Default Script
+        mainContainer.addView(makeSectionHeader(R.string.settings_section_default_layout))
+        mainContainer.addView(buildDefaultLayoutCard())
+
+        // Section: Appearance & Layout
+        mainContainer.addView(makeSectionHeader(R.string.settings_section_appearance))
+        mainContainer.addView(buildAppearanceCard())
+
+        // Section: Input & Smart Assist
+        mainContainer.addView(makeSectionHeader(R.string.settings_section_input))
+        mainContainer.addView(buildInputCard())
+
+        // Section: Haptics & Audio
+        mainContainer.addView(makeSectionHeader(R.string.settings_section_feedback))
+        mainContainer.addView(buildFeedbackCard())
+
+        // Section: Data & Reset
+        mainContainer.addView(makeSectionHeader(R.string.settings_section_data))
+        mainContainer.addView(buildDataCard())
+
+        // Footer hint
+        val footer = TextView(this).apply {
+            text = getString(R.string.settings_footer_realtime)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(18), dp(12), dp(8))
+        }
+        mainContainer.addView(footer)
+
+        rootScroll.addView(mainContainer)
+        setContentView(rootScroll)
+    }
+
+    private fun buildHeroHeader(): View {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(8), dp(4), dp(14))
+        }
+
+        val icon = ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher_round)
+            val sz = dp(52)
+            layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
+                marginEnd = dp(14)
+            }
+        }
+        header.addView(icon)
+
+        val textCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val title = TextView(this).apply {
+            text = getString(R.string.settings_title)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(AnarColorTokens.resolveOnSurface(context))
+        }
+        titleRow.addView(title)
+
+        val versionName = runCatching {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "2.0.0"
+        }.getOrDefault("2.0.0")
+
+        val versionPill = TextView(this).apply {
+            text = "v$versionName"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(AnarColorTokens.resolveOnPrimaryContainer(context))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(999).toFloat()
+                setColor(AnarColorTokens.resolvePrimaryContainer(context))
+            }
+            setPadding(dp(9), dp(3), dp(9), dp(3))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dp(10)
+            }
+        }
+        titleRow.addView(versionPill)
+        textCol.addView(titleRow)
+
+        val subtitle = TextView(this).apply {
+            text = getString(R.string.app_subtitle)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+            setPadding(0, dp(2), 0, 0)
+        }
+        textCol.addView(subtitle)
+
+        header.addView(textCol)
+        return header
+    }
+
+    private fun buildStatusCard(): MaterialCardView {
+        val (card, body) = makeCard(topMarginDp = 4, bottomMarginDp = 6)
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(8))
+        }
+
+        statusIcon = ImageView(this).apply {
+            val sz = dp(22)
+            layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
+                marginEnd = dp(10)
+            }
+        }
+        topRow.addView(statusIcon)
+
+        val titleView = TextView(this).apply {
+            text = getString(R.string.settings_setup_card_title)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(AnarColorTokens.resolveOnSurface(context))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        topRow.addView(titleView)
+
+        statusBadge = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        }
+        topRow.addView(statusBadge)
+        body.addView(topRow)
+
+        statusHint = TextView(this).apply {
+            text = getString(R.string.settings_enable_hint)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+            setPadding(dp(16), 0, dp(16), dp(12))
+        }
+        body.addView(statusHint)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(16), 0, dp(16), dp(16))
+        }
+
+        val btnEnable = MaterialButton(
+            this,
+            null,
+            MaterialR.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = getString(R.string.settings_open_ime_settings)
+            isAllCaps = false
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            }
+        }
+        btnRow.addView(btnEnable)
+
+        btnSwitchIme = MaterialButton(this).apply {
+            text = getString(R.string.settings_switch_ime)
+            isAllCaps = false
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(8)
+            }
+            setOnClickListener {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showInputMethodPicker()
+            }
+        }
+        btnRow.addView(btnSwitchIme)
+        body.addView(btnRow)
+
+        return card
+    }
+
+    private fun refreshStatusCard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        val pkg = packageName
+        val enabled = imm.enabledInputMethodList.any { it.packageName == pkg }
+        val defaultIme = runCatching {
+            Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        }.getOrNull().orEmpty()
+        val active = defaultIme.startsWith("$pkg/")
+
+        when {
+            active -> {
+                statusBadge.text = getString(R.string.settings_status_ready)
+                statusBadge.setTextColor(AnarColorTokens.resolveOnPrimaryContainer(this))
+                statusBadge.background = pillBg(AnarColorTokens.resolvePrimaryContainer(this))
+                statusIcon.setImageResource(R.drawable.ic_baseline_check_circle_24)
+                statusIcon.imageTintList = ColorStateList.valueOf(AnarColorTokens.resolvePrimary(this))
+                statusHint.visibility = View.GONE
+            }
+            enabled -> {
+                statusBadge.text = getString(R.string.settings_status_enabled_not_default)
+                val tertiaryCont = MaterialColors.getColor(
+                    this,
+                    MaterialR.attr.colorTertiaryContainer,
+                    AnarColorTokens.resolvePrimaryContainer(this)
+                )
+                val onTertiaryCont = MaterialColors.getColor(
+                    this,
+                    MaterialR.attr.colorOnTertiaryContainer,
+                    AnarColorTokens.resolveOnPrimaryContainer(this)
+                )
+                statusBadge.setTextColor(onTertiaryCont)
+                statusBadge.background = pillBg(tertiaryCont)
+                statusIcon.setImageResource(R.drawable.ic_baseline_keyboard_24)
+                statusIcon.imageTintList = ColorStateList.valueOf(onTertiaryCont)
+                statusHint.visibility = View.VISIBLE
+            }
+            else -> {
+                statusBadge.text = getString(R.string.settings_status_disabled)
+                val errorCont = MaterialColors.getColor(
+                    this,
+                    MaterialR.attr.colorErrorContainer,
+                    AnarColorTokens.resolveSurfaceContainerHigh(this)
+                )
+                val onErrorCont = MaterialColors.getColor(
+                    this,
+                    MaterialR.attr.colorOnErrorContainer,
+                    AnarColorTokens.resolveOnSurface(this)
+                )
+                statusBadge.setTextColor(onErrorCont)
+                statusBadge.background = pillBg(errorCont)
+                statusIcon.setImageResource(R.drawable.ic_baseline_keyboard_24)
+                statusIcon.imageTintList = ColorStateList.valueOf(onErrorCont)
+                statusHint.visibility = View.VISIBLE
+            }
+        }
+        btnSwitchIme.isEnabled = enabled
+    }
+
+    private fun buildDefaultLayoutCard(): MaterialCardView {
+        val (card, body) = makeCard()
+
+        val padBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+
+        layoutToggle = PillSegmentedToggle(this).apply {
+            val idx = if (store.defaultLayout == "uly") 1 else 0
+            setOptions(
+                getString(R.string.settings_layout_uey),
+                getString(R.string.settings_layout_uly),
+                idx,
+                animate = false
+            )
+            onSelectionChanged = { chosen ->
+                store.defaultLayout = if (chosen == 1) "uly" else "uey"
+            }
+        }
+        padBox.addView(
+            layoutToggle,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val footer = TextView(this).apply {
+            text = getString(R.string.settings_layout_footer)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+            setPadding(dp(4), dp(10), dp(4), 0)
+        }
+        padBox.addView(footer)
+        body.addView(padBox)
+
+        return card
+    }
+
+    private fun buildAppearanceCard(): MaterialCardView {
+        val (card, body) = makeCard()
+
+        // 1. Theme Continuous Slider (4 invisible backend segments)
+        val themeBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(6))
+        }
+        themeBox.addView(makeFieldLabel(R.string.settings_theme))
+        themeSlider = ContinuousSegmentSlider(this).apply {
+            val labels = listOf(
+                getString(R.string.settings_theme_system),
+                getString(R.string.settings_theme_light),
+                getString(R.string.settings_theme_dark),
+                getString(R.string.settings_theme_eyecare)
+            )
+            val currentIdx = SettingsStore.THEME_MODES.indexOf(store.themeMode).coerceAtLeast(0)
+            setSegments(labels, currentIdx, animate = false)
+            onSegmentChanged = { idx ->
+                val mode = SettingsStore.THEME_MODES[idx]
+                if (store.themeMode != mode) {
+                    store.themeMode = mode
+                    AppTheme.apply(mode)
+                }
+            }
+        }
+        themeBox.addView(
+            themeSlider,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        body.addView(themeBox)
+        body.addView(makeDivider())
+
+        // 2. Display Font Picker Row with Live Preview
+        val fontRow = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            val outVal = TypedValue()
+            context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outVal, true)
+            setBackgroundResource(outVal.resourceId)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showFontPickerDialog() }
+        }
+        val fontTopRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val fontLabel = TextView(this).apply {
+            text = getString(R.string.settings_font)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+            setTextColor(AnarColorTokens.resolveOnSurface(context))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        fontTopRow.addView(fontLabel)
+        fontNameView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(AnarColorTokens.resolvePrimary(context))
+        }
+        fontTopRow.addView(fontNameView)
+        fontRow.addView(fontTopRow)
+
+        fontPreviewView = TextView(this).apply {
+            text = getString(R.string.settings_font_preview_sample)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+            setPadding(0, dp(4), 0, 0)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        fontRow.addView(fontPreviewView)
+        updateFontPreviewText()
+        body.addView(fontRow)
+        body.addView(makeDivider())
+
+        // 3. Keyboard Height Continuous Slider (5 invisible backend segments)
+        val heightBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(6))
+        }
+        heightBox.addView(makeFieldLabel(R.string.settings_height))
+        heightSlider = ContinuousSegmentSlider(this).apply {
+            val labels = listOf(
+                getString(R.string.settings_height_compact),
+                getString(R.string.settings_height_short),
+                getString(R.string.settings_height_standard),
+                getString(R.string.settings_height_tall),
+                getString(R.string.settings_height_extra_tall)
+            )
+            setSegments(labels, store.keyboardHeightIndex, animate = false)
+            onSegmentChanged = { idx ->
+                store.keyboardHeightIndex = idx
+            }
+        }
+        heightBox.addView(
+            heightSlider,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        body.addView(heightBox)
+        body.addView(makeDivider())
+
+        // 4. Number row & Key popup switches
+        addSwitchRow(
+            body,
+            R.string.settings_number_row,
+            R.string.settings_number_row_desc,
+            getter = { store.showNumberRow },
+            setter = { store.showNumberRow = it }
+        )
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
+            R.string.settings_key_popup,
+            R.string.settings_key_popup_desc,
+            getter = { store.keyPopupPreview },
+            setter = { store.keyPopupPreview = it }
+        )
+
+        return card
+    }
+
+    private fun buildInputCard(): MaterialCardView {
+        val (card, body) = makeCard()
+        val items = listOf(
+            Triple(R.string.settings_transliterate, R.string.settings_transliterate_desc) {
+                Pair({ store.fastUyghur }, { v: Boolean -> store.fastUyghur = v })
+            },
+            Triple(R.string.settings_auto_space, R.string.settings_auto_space_desc) {
+                Pair({ store.autoSpace }, { v: Boolean -> store.autoSpace = v })
+            },
+            Triple(R.string.settings_smart_space_fix, R.string.settings_smart_space_fix_desc) {
+                Pair({ store.smartSpaceFix }, { v: Boolean -> store.smartSpaceFix = v })
+            },
+            Triple(R.string.settings_double_space_period, R.string.settings_double_space_period_desc) {
+                Pair({ store.doubleSpacePeriod }, { v: Boolean -> store.doubleSpacePeriod = v })
+            },
+            Triple(R.string.settings_auto_capitalize, R.string.settings_auto_capitalize_desc) {
+                Pair({ store.autoCapitalize }, { v: Boolean -> store.autoCapitalize = v })
+            },
+            Triple(R.string.settings_auto_correct, R.string.settings_auto_correct_desc) {
+                Pair({ store.autoCorrect }, { v: Boolean -> store.autoCorrect = v })
+            },
+            Triple(R.string.settings_next_word_prediction, R.string.settings_next_word_prediction_desc) {
+                Pair({ store.nextWordPrediction }, { v: Boolean -> store.nextWordPrediction = v })
+            },
+            Triple(R.string.settings_remember_words, R.string.settings_remember_words_desc) {
+                Pair({ store.rememberWords }, { v: Boolean -> store.rememberWords = v })
+            }
+        )
+
+        items.forEachIndexed { idx, (titleRes, descRes, accessorFactory) ->
+            if (idx > 0) body.addView(makeDivider())
+            val (getter, setter) = accessorFactory()
+            addSwitchRow(body, titleRes, descRes, getter, setter)
+        }
+
+        return card
+    }
+
+    private fun buildFeedbackCard(): MaterialCardView {
+        val (card, body) = makeCard()
+        addSwitchRow(
+            body,
+            R.string.settings_vibrate,
+            descRes = null,
+            getter = { store.vibrate },
+            setter = { store.vibrate = it }
+        )
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
+            R.string.settings_sound,
+            descRes = null,
+            getter = { store.sound },
+            setter = { store.sound = it }
+        )
+        return card
+    }
+
+    private fun buildDataCard(): MaterialCardView {
+        val (card, body) = makeCard()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+
+        val btnClearDict = MaterialButton(
+            this,
+            null,
+            MaterialR.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = getString(R.string.settings_clear_user_dict)
+            isAllCaps = false
+            setOnClickListener { confirmClearDict() }
+        }
+        col.addView(
+            btnClearDict,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val errorColor = MaterialColors.getColor(
+            this,
+            MaterialR.attr.colorError,
+            AnarColorTokens.resolvePrimary(this)
+        )
+        val btnResetDefaults = MaterialButton(
+            this,
+            null,
+            MaterialR.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = getString(R.string.settings_reset_defaults)
+            isAllCaps = false
+            setTextColor(errorColor)
+            strokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(errorColor, 140))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(8)
+            }
+            setOnClickListener { confirmResetDefaults() }
+        }
+        col.addView(btnResetDefaults)
+        body.addView(col)
+        return card
+    }
+
+    private fun showFontPickerDialog() {
+        val options = Fonts.ALL
+        val currentId = store.font
+        val adapter = object : ArrayAdapter<FontOption>(this, 0, options) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val item = options[position]
+                val row = (convertView as? LinearLayout) ?: LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(20), dp(12), dp(20), dp(12))
+
+                    val radio = RadioButton(context).apply {
+                        id = android.R.id.checkbox
+                        isClickable = false
+                        isFocusable = false
+                    }
+                    addView(radio)
+
+                    val col = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            1f
+                        ).apply { marginStart = dp(12) }
+                        addView(TextView(context).apply {
+                            id = android.R.id.text1
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                            typeface = Typeface.DEFAULT_BOLD
+                            setTextColor(AnarColorTokens.resolveOnSurface(context))
+                        })
+                        addView(TextView(context).apply {
+                            id = android.R.id.text2
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                            setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+                            setPadding(0, dp(2), 0, 0)
+                        })
+                    }
+                    addView(col)
+                }
+
+                row.findViewById<RadioButton>(android.R.id.checkbox).isChecked = (item.id == currentId)
+                val titleTv = row.findViewById<TextView>(android.R.id.text1)
+                val sampleTv = row.findViewById<TextView>(android.R.id.text2)
+                titleTv.text = if (item.id == "system") {
+                    getString(R.string.settings_font_system)
+                } else {
+                    item.label
+                }
+                sampleTv.text = getString(R.string.settings_font_preview_sample)
+                sampleTv.typeface = Fonts.load(context, item.id)
+                return row
             }
         }
 
-        val fontSpinner = findViewById<Spinner>(R.id.spFont)
-        fontSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            Fonts.ALL.map { it.label },
-        )
-        fontSpinner.setSelection(Fonts.ALL.indexOfFirst { it.id == store.font }.coerceAtLeast(0))
-        fontSpinner.onItemSelectedListener = SimpleItemSelected { position ->
-            store.font = Fonts.ALL.getOrElse(position) { Fonts.ALL[0] }.id
-        }
-
-        val layoutSpinner = findViewById<Spinner>(R.id.spLayout)
-        val layoutNames = listOf(
-            getString(R.string.settings_layout_uey),
-            getString(R.string.settings_layout_uly),
-        )
-        val layoutValues = listOf("uey", "uly")
-        layoutSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, layoutNames)
-        layoutSpinner.setSelection(layoutValues.indexOf(store.defaultLayout).coerceAtLeast(0))
-        layoutSpinner.onItemSelectedListener = SimpleItemSelected { position ->
-            store.defaultLayout = layoutValues.getOrElse(position) { "uey" }
-        }
-
-        val fast = findViewById<Switch>(R.id.swFastUyghur)
-        fast.isChecked = store.fastUyghur
-        fast.setOnCheckedChangeListener { _, checked -> store.fastUyghur = checked }
-
-        val vibrate = findViewById<Switch>(R.id.swVibrate)
-        vibrate.isChecked = store.vibrate
-        vibrate.setOnCheckedChangeListener { _, checked -> store.vibrate = checked }
-
-        val autoSpace = findViewById<Switch>(R.id.swAutoSpace)
-        autoSpace.isChecked = store.autoSpace
-        autoSpace.setOnCheckedChangeListener { _, checked -> store.autoSpace = checked }
-
-        val autoCap = findViewById<Switch>(R.id.swAutoCapitalize)
-        autoCap.isChecked = store.autoCapitalize
-        autoCap.setOnCheckedChangeListener { _, checked -> store.autoCapitalize = checked }
-
-        val autoCorrect = findViewById<Switch>(R.id.swAutoCorrect)
-        autoCorrect.isChecked = store.autoCorrect
-        autoCorrect.setOnCheckedChangeListener { _, checked -> store.autoCorrect = checked }
-
-        val sound = findViewById<Switch>(R.id.swSound)
-        sound.isChecked = store.sound
-        sound.setOnCheckedChangeListener { _, checked -> store.sound = checked }
-
-        val numberRow = findViewById<Switch>(R.id.swNumberRow)
-        numberRow.isChecked = store.showNumberRow
-        numberRow.setOnCheckedChangeListener { _, checked -> store.showNumberRow = checked }
-
-        val remember = findViewById<Switch>(R.id.swRememberWords)
-        remember.isChecked = store.rememberWords
-        remember.setOnCheckedChangeListener { _, checked -> store.rememberWords = checked }
-
-        findViewById<Button>(R.id.btnClearUserDict).setOnClickListener {
-            store.clearUserDict()
-            Toast.makeText(this, R.string.settings_clear_done, Toast.LENGTH_SHORT).show()
-        }
-
-        findViewById<Button>(R.id.btnEnableIme).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        }
-    }
-}
-
-private class SimpleItemSelected(
-    private val onSelected: (Int) -> Unit,
-) : android.widget.AdapterView.OnItemSelectedListener {
-    override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-        onSelected(position)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_font)
+            .setAdapter(adapter) { dialog, which ->
+                val chosen = options[which]
+                store.font = chosen.id
+                updateFontPreviewText()
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
     }
 
-    override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+    private fun updateFontPreviewText() {
+        val currentId = store.font
+        fontNameView.text = if (currentId == "system") {
+            getString(R.string.settings_font_system)
+        } else {
+            Fonts.labelOf(currentId)
+        }
+        fontPreviewView.typeface = Fonts.load(this, currentId)
+    }
+
+    private fun confirmClearDict() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_clear_confirm_title)
+            .setMessage(R.string.settings_clear_confirm_msg)
+            .setPositiveButton(R.string.dialog_confirm) { _, _ ->
+                store.clearUserDict()
+                Snackbar.make(rootScroll, R.string.settings_clear_done, Snackbar.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun confirmResetDefaults() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_reset_confirm_title)
+            .setMessage(R.string.settings_reset_confirm_msg)
+            .setPositiveButton(R.string.dialog_confirm) { _, _ ->
+                val prevTheme = store.themeMode
+                store.resetToDefaults()
+
+                // Smoothly animate controls back to factory defaults
+                layoutToggle.setSelectedIndex(
+                    if (store.defaultLayout == "uly") 1 else 0,
+                    animate = true,
+                    notify = false
+                )
+                themeSlider.setSelectedIndex(
+                    SettingsStore.THEME_MODES.indexOf(store.themeMode).coerceAtLeast(0),
+                    animate = true,
+                    notify = false
+                )
+                heightSlider.setSelectedIndex(
+                    store.keyboardHeightIndex,
+                    animate = true,
+                    notify = false
+                )
+                updateFontPreviewText()
+
+                suppressSwitchCallbacks = true
+                try {
+                    switchSyncCallbacks.forEach { it() }
+                } finally {
+                    suppressSwitchCallbacks = false
+                }
+
+                if (prevTheme != store.themeMode) {
+                    AppTheme.apply(store.themeMode)
+                }
+                Snackbar.make(rootScroll, R.string.settings_reset_done, Snackbar.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun makeSectionHeader(textRes: Int): TextView = TextView(this).apply {
+        text = getString(textRes)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(AnarColorTokens.resolvePrimary(context))
+        setPadding(dp(8), dp(18), dp(8), dp(8))
+    }
+
+    private fun makeCard(topMarginDp: Int = 0, bottomMarginDp: Int = 4): Pair<MaterialCardView, LinearLayout> {
+        val card = MaterialCardView(this).apply {
+            radius = dp(20).toFloat()
+            cardElevation = 0f
+            strokeWidth = dp(1)
+            strokeColor = ColorUtils.setAlphaComponent(
+                AnarColorTokens.resolveOutlineVariant(context),
+                110
+            )
+            setCardBackgroundColor(AnarColorTokens.resolveSurfaceContainerLow(context))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(topMarginDp)
+                bottomMargin = dp(bottomMarginDp)
+            }
+        }
+        val inner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        card.addView(inner)
+        return card to inner
+    }
+
+    private fun makeFieldLabel(textRes: Int): TextView = TextView(this).apply {
+        text = getString(textRes)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(AnarColorTokens.resolveOnSurface(context))
+        setPadding(dp(2), 0, dp(2), dp(6))
+    }
+
+    private fun makeDivider(): View = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+            marginStart = dp(16)
+            marginEnd = dp(16)
+        }
+        setBackgroundColor(ColorUtils.setAlphaComponent(AnarColorTokens.resolveOutlineVariant(context), 95))
+    }
+
+    private fun addSwitchRow(
+        parent: LinearLayout,
+        titleRes: Int,
+        descRes: Int?,
+        getter: () -> Boolean,
+        setter: (Boolean) -> Unit
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+            val outVal = TypedValue()
+            context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outVal, true)
+            setBackgroundResource(outVal.resourceId)
+            isClickable = true
+            isFocusable = true
+        }
+
+        val textCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(12)
+            }
+        }
+
+        val titleTv = TextView(this).apply {
+            text = getString(titleRes)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+            setTextColor(AnarColorTokens.resolveOnSurface(context))
+        }
+        textCol.addView(titleTv)
+
+        if (descRes != null) {
+            val descTv = TextView(this).apply {
+                text = getString(descRes)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+                setPadding(0, dp(2), 0, 0)
+            }
+            textCol.addView(descTv)
+        }
+        row.addView(textCol)
+
+        val sw = MaterialSwitch(this).apply {
+            isChecked = getter()
+            setOnCheckedChangeListener { _, isChecked ->
+                if (!suppressSwitchCallbacks) {
+                    setter(isChecked)
+                }
+            }
+        }
+        row.addView(sw)
+
+        row.setOnClickListener { sw.toggle() }
+        switchSyncCallbacks.add {
+            sw.isChecked = getter()
+        }
+
+        parent.addView(row)
+    }
+
+    private fun pillBg(color: Int): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(999).toFloat()
+        setColor(color)
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).roundToInt()
 }

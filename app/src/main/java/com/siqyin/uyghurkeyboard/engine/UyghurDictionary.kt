@@ -8,10 +8,12 @@ import java.io.BufferedReader
  * One UEY word list is shared by both the traditional and the Latin keyboard;
  * Latin input is converted to UEY before lookup.
  *
- * Fuzzy vowel matching lets a Latin typist who types the plain vowels e / o / u
- * still find words written with the rounded front vowels ë / ö / ü (ە/ې, و/ۆ, ۇ/ۈ):
- * both sides are folded to a base-vowel form so a prefix like "konul" can surface
- * "كۆڭۈل"-style spellings while exact matches still rank first.
+ * Improvements in v2.0.0:
+ *  - Exact prefix matches are surfaced first (with higher priority than longer extensions);
+ *  - Typing UEY bare word-initial vowels (e.g. when Smart Hamza is off) seamlessly searches
+ *    the 'ئ'-initial bucket;
+ *  - Medial hamza tolerance allows words like سائەت / سەنئەت to be found even if medial ئ
+ *    is omitted while exact hamza matches always rank higher.
  */
 class UyghurDictionary(context: Context) {
 
@@ -45,7 +47,7 @@ class UyghurDictionary(context: Context) {
             frequent.clear()
             for (e in top) frequent.add(e.key)
         } catch (_: Exception) {
-            // A missing asset simply means no suggestions.
+            // Missing asset simply means no suggestions.
         }
     }
 
@@ -55,12 +57,7 @@ class UyghurDictionary(context: Context) {
         }
     }
 
-    /**
-     * Fold the front rounded vowels onto their plain counterparts so e↔ë, o↔ö, u↔ü
-     * compare equal. The hamza carrier ئ and the first letter are never altered, so
-     * [normalize] preserves the initial letter and the initial-bucket index stays valid.
-     */
-    private fun normalize(s: String): String {
+    private fun normalizeVowels(s: String): String {
         if (s.indexOfFirst { it == 'ۆ' || it == 'ۈ' || it == 'ې' } < 0) return s
         val sb = StringBuilder(s.length)
         for (ch in s) {
@@ -76,52 +73,81 @@ class UyghurDictionary(context: Context) {
         return sb.toString()
     }
 
-    fun candidates(prefix: String, fuzzy: Boolean = false, limit: Int = 6): List<String> {
+    /** Strip medial hamza (preserving index 0) for hamza-tolerant prefix matching. */
+    private fun stripMedialHamza(s: String): String {
+        if (s.length <= 1 || s.indexOf('ئ', 1) < 0) return s
+        val sb = StringBuilder(s.length)
+        sb.append(s[0])
+        for (i in 1 until s.length) {
+            val ch = s[i]
+            if (ch != 'ئ') sb.append(ch)
+        }
+        return sb.toString()
+    }
+
+    fun candidates(prefix: String, fuzzy: Boolean = false, limit: Int = 16): List<String> {
         if (prefix.isEmpty()) return emptyList()
-        val bucket = byInitial[prefix[0]] ?: emptyList()
-        val nk = if (fuzzy) normalize(prefix) else null
-        val scored = HashMap<String, Int>(64)
-        for (word in bucket) {
-            if (word == prefix) continue
-            val score = if (word.startsWith(prefix)) {
-                val user = userWords[word] ?: 0
-                val freq = words[word] ?: 1
-                user * 50 + freq - word.length
-            } else if (nk != null && normalize(word).startsWith(nk)) {
-                val user = userWords[word] ?: 0
-                val freq = words[word] ?: 1
-                user * 40 + freq - word.length - 60
-            } else {
-                continue
-            }
-            scored[word] = score
+        val buckets = ArrayList<List<String>>(2)
+        byInitial[prefix[0]]?.let { buckets.add(it) }
+
+        val expandedPrefix = if (prefix[0] in UEY_VOWELS) "ئ$prefix" else null
+        if (expandedPrefix != null) {
+            byInitial['ئ']?.let { buckets.add(it) }
         }
+
+        val nk = if (fuzzy) normalizeVowels(prefix) else null
+        val noMedialHamzaPrefix = if (prefix.length >= 2) stripMedialHamza(prefix) else null
+        val nkNoMedialHamza = if (fuzzy && noMedialHamzaPrefix != null) normalizeVowels(noMedialHamzaPrefix) else null
+        val scored = HashMap<String, Int>(96)
+
+        for (bucket in buckets) {
+            val target = if (bucket === byInitial['ئ'] && expandedPrefix != null) expandedPrefix else prefix
+            for (word in bucket) {
+                val user = userWords[word] ?: 0
+                val freq = words[word] ?: 1
+                val score = when {
+                    word == target -> 10_000 + user * 100 + freq
+                    word.startsWith(target) -> user * 60 + freq - word.length
+                    nk != null && normalizeVowels(word) == nk -> 6_000 + user * 80 + freq
+                    nk != null && normalizeVowels(word).startsWith(nk) -> user * 45 + freq - word.length - 60
+                    noMedialHamzaPrefix != null && stripMedialHamza(word).startsWith(noMedialHamzaPrefix) ->
+                        user * 35 + freq - word.length - 220
+                    nkNoMedialHamza != null && normalizeVowels(stripMedialHamza(word)).startsWith(nkNoMedialHamza) ->
+                        user * 30 + freq - word.length - 320
+                    else -> continue
+                }
+                val prev = scored[word]
+                if (prev == null || score > prev) scored[word] = score
+            }
+        }
+
         for ((word, count) in userWords) {
-            if (word != prefix && word.startsWith(prefix) && !scored.containsKey(word)) {
-                scored[word] = count * 100
+            if (word.startsWith(prefix) && !scored.containsKey(word)) {
+                scored[word] = (if (word == prefix) 10_000 else 0) + count * 120
             }
         }
+
         return scored.entries.sortedByDescending { it.value }.map { it.key }.take(limit)
     }
 
     /** Edit-distance correction, only used when no prefix candidates exist. */
-    fun corrections(word: String, limit: Int = 3): List<String> {
+    fun corrections(word: String, limit: Int = 4): List<String> {
         if (word.length < 3) return emptyList()
         val maxDistance = if (word.length >= 6) 2 else 1
         val scored = ArrayList<Pair<String, Int>>()
-        for ((candidate, freq) in words) {
+        val bucket = byInitial[word[0]] ?: return emptyList()
+        for (candidate in bucket) {
+            val freq = words[candidate] ?: 1
             if (kotlin.math.abs(candidate.length - word.length) > maxDistance) continue
-            if (candidate[0] != word[0]) continue
             val distance = editDistance(word, candidate, maxDistance)
             if (distance in 1..maxDistance) {
                 scored.add(candidate to (freq - distance * 20))
             }
-            if (scored.size > 400) break
+            if (scored.size > 300) break
         }
         return scored.sortedByDescending { it.second }.map { it.first }.take(limit)
     }
 
-    /** Optimal-string-alignment distance with adjacent transposition (Damerau, unit costs). */
     private fun editDistance(a: String, b: String, limit: Int): Int {
         if (a == b) return 0
         val width = b.length + 1
@@ -149,7 +175,6 @@ class UyghurDictionary(context: Context) {
         return prev[b.length]
     }
 
-    /** Most frequent words, used as the pool for next-word prediction. */
     fun topWords(limit: Int): List<String> = frequent.take(limit)
 
     fun learn(word: String) {
@@ -162,5 +187,9 @@ class UyghurDictionary(context: Context) {
     fun clearUser() {
         userWords.clear()
         prefs.edit().clear().apply()
+    }
+
+    companion object {
+        private val UEY_VOWELS = setOf('ا', 'ە', 'ى', 'و', 'ۇ', 'ۆ', 'ۈ', 'ې')
     }
 }

@@ -1,30 +1,75 @@
 <resources>
     <string name="app_name">ئانار كىرگۈزگۈچ</string>
+    <string name="app_subtitle">ئۇيغۇرچە ۋە لاتىن ئۇيغۇرچە كىرگۈزگۈچ</string>
 
     <string name="settings_title">ئانار كىرگۈزگۈچ</string>
-    <string name="settings_theme">تېما</string>
+    <string name="settings_setup_card_title">كىرگۈزگۈچ ھالىتى</string>
+    <string name="settings_status_ready">ئېچىلغان ۋە ئىشلىتىلىۋاتىدۇ</string>
+    <string name="settings_status_enabled_not_default">ئېچىلغان (نۆۋەتتىكى ئەمەس)</string>
+    <string name="settings_status_disabled">تېخى ئېچىلمىغان</string>
+    <string name="settings_enable_hint">ئالدى بىلەن سىستېما تەڭشىكىدىن ئانار كىرگۈزگۈچنى ئېچىڭ، ئاندىن ئالماشتۇرۇڭ.</string>
+    <string name="settings_open_ime_settings">كىرگۈزگۈچنى ئېچىش</string>
+    <string name="settings_switch_ime">كىرگۈزگۈچ ئالماشتۇرۇش</string>
+
+    <string name="settings_section_default_layout">كۆڭۈلدىكى يېزىق</string>
+    <string name="settings_layout_uey">ئەنئەنىۋى يېزىق (UEY)</string>
+    <string name="settings_layout_uly">لاتىن يېزىقى (ULY)</string>
+    <string name="settings_layout_footer">كۇنۇپكا تاختىسى قورال بالدىقىدىنمۇ ۋاقىتلىق ئالماشتۇرغىلى بولىدۇ.</string>
+
+    <string name="settings_section_appearance">كۆرۈنۈش ۋە تاختا تەڭشىكى</string>
+    <string name="settings_theme">كۇنۇپكا تاختىسى تېمىسى</string>
+    <string name="settings_theme_system">سىستېمىغا ئەگىشىش</string>
     <string name="settings_theme_light">ئوچۇق</string>
     <string name="settings_theme_dark">توق</string>
-    <string name="settings_theme_eyecare">كۆزنى قوغداش</string>
-    <string name="settings_theme_system">سىستېمىغا ئەگىشىش</string>
+    <string name="settings_theme_eyecare">كۆز ئاسراش</string>
     <string name="settings_height">كۇنۇپكا تاختىسى ئېگىزلىكى</string>
+    <string name="settings_height_compact">ئىخچام</string>
+    <string name="settings_height_short">پاكار</string>
+    <string name="settings_height_standard">ئۆلچەملىك</string>
+    <string name="settings_height_tall">ئېگىز</string>
+    <string name="settings_height_extra_tall">بەك ئېگىز</string>
+    <string name="settings_font">كۆرسىتىش خەت نۇسخىسى</string>
+    <string name="settings_font_system">سىستېما خەت نۇسخىسى</string>
+    <string name="settings_font_preview_sample">ئانا تىلىم — ئانار كىرگۈزگۈچ</string>
+    <string name="settings_number_row">سان قۇرىنى كۆرسىتىش</string>
+    <string name="settings_number_row_desc">ھەرپ قۇرىنىڭ ئۈستىدە 1–0 رەقەم كۇنۇپكىلىرىنى كۆرسىتىدۇ</string>
+    <string name="settings_key_popup">كۇنۇپكا كۆپۈكچە ئەسكەرتىشى</string>
+    <string name="settings_key_popup_desc">باسقاندا كۇنۇپكا ئۈستىدە چوڭايتىلغان ھەرپ كۆرسىتىدۇ</string>
+
+    <string name="settings_section_input">كىرگۈزۈش ۋە ئەقلىي ياردەم</string>
+    <string name="settings_transliterate">ئەقلىي ئەمزە / تېز ئۇيغۇرچە (ئ)</string>
+    <string name="settings_transliterate_desc">سۆز بېشى سوزۇق تاۋۇشقا ئاپتوماتىك ئ قوشىدۇ؛ ئايرىم ئ باسقاندىن كېيىن سوزۇق تاۋۇش باسسا ئ قوشلاپ كەتمەيدۇ</string>
+    <string name="settings_auto_space">سۆز ئارىلىقىدا ئاپتوماتىك بوشلۇق</string>
+    <string name="settings_auto_space_desc">سۆز تاللىغاندا ۋە تىنىش بەلگىلىرىدىن كېيىن ئاپتوماتىك بوشلۇق قوشىدۇ</string>
+    <string name="settings_smart_space_fix">خاتا بوشلۇقنى ئاپتوماتىك تۈزىتىش</string>
+    <string name="settings_smart_space_fix_desc">ئاپتوماتىك بوشلۇقتىن كېيىن خاتا بوشلۇق باسسا قىسقا ۋاقىت ئوڭغا يۆتكىلىپ قايتىدۇ؛ ئىككىنچى قېتىم نورمال بوشلۇق قوشىدۇ</string>
+    <string name="settings_double_space_period">قوش بوشلۇق چىكىتى</string>
+    <string name="settings_double_space_period_desc">ئىككى قېتىم بوشلۇق باسسا ئاپتوماتىك چىكىت ۋە بوشلۇق قويىدۇ</string>
+    <string name="settings_auto_capitalize">جۈملە بېشى چوڭ ھەرپ (ULY / ئىنگلىزچە)</string>
+    <string name="settings_auto_capitalize_desc">جۈملە بېشىدا Shift نى ئاپتوماتىك ياندۇرىدۇ (ë / ö / ü قاتارلىقلارمۇ بار)</string>
+    <string name="settings_auto_correct">ئىملا تۈزىتىش</string>
+    <string name="settings_auto_correct_desc">توغرا ماس كېلىدىغان سۆز بولمىغاندا ئىملا تۈزىتىش كۆرسىتىدۇ</string>
+    <string name="settings_next_word_prediction">كېيىنكى سۆز مۆلچەرى</string>
+    <string name="settings_next_word_prediction_desc">KenLM تىل مودېلى ئارقىلىق كېيىنكى سۆزنى مۆلچەرلەيدۇ</string>
+    <string name="settings_remember_words">كىرگۈزۈش ئەسلىمىسى</string>
+    <string name="settings_remember_words_desc">كۆپ ئىشلەتكەن سۆزلەرنى ئۆگىنىپ تەرتىپنى ئەلالاشتۇرىدۇ</string>
+
+    <string name="settings_section_feedback">تەۋرىنىش ۋە ئاۋاز</string>
     <string name="settings_vibrate">كۇنۇپكا تەۋرىنىشى</string>
     <string name="settings_sound">كۇنۇپكا ئاۋازى</string>
-    <string name="settings_default_layout">كۆڭۈلدىكى كۇنۇپكا تاختىسى</string>
-    <string name="settings_layout_uey">ئەنئەنىۋى ئۇيغۇر يېزىقى (UEY)</string>
-    <string name="settings_layout_uly">لاتىن ئۇيغۇر يېزىقى (ULY)</string>
-    <string name="settings_transliterate">تېز ئۇيغۇرچە (ئاپتوماتىك ئ)</string>
-    <string name="settings_auto_space">ئاپتوماتىك بوشلۇق</string>
-    <string name="settings_auto_capitalize">ئاپتوماتىك چوڭ ھەرپ (ë/ö/ü قاتارلىق)</string>
-    <string name="settings_auto_correct">ئاپتوماتىك خاتالىق تۈزىتىش</string>
-    <string name="settings_number_row">سان قۇرىنى كۆرسىتىش</string>
-    <string name="settings_remember_words">كىرگۈزۈش ئەسلىمىسى (سۆزلەرنى ئەسلىش)</string>
-    <string name="settings_font">خەت نۇسخىسى</string>
-    <string name="settings_font_system">سىستېما خەت نۇسخىسى</string>
+
+    <string name="settings_section_data">سۆزلۈك ۋە ئەسلىگە قايتۇرۇش</string>
     <string name="settings_clear_user_dict">ئىشلەتكۈچى سۆزلۈكىنى تازىلاش</string>
+    <string name="settings_clear_confirm_title">ئىشلەتكۈچى سۆزلۈكىنى تازىلامسىز؟</string>
+    <string name="settings_clear_confirm_msg">ئۆگەنگەن شەخسىي سۆزلەرنىڭ ھەممىسىنى ئۆچۈرىدۇ.</string>
     <string name="settings_clear_done">تازىلاندى</string>
-    <string name="settings_enable_hint">سىستېما تەڭشىكى → تىل ۋە كىرگۈزۈش → كۇنۇپكا تاختىسى دىن بۇ كىرگۈزگۈچنى ئېچىپ ئالماشتۇرۇڭ.</string>
-    <string name="settings_open_ime_settings">كىرگۈزۈش ئۇسۇلى تەڭشىكىنى ئېچىش</string>
+    <string name="settings_reset_defaults">ئەسلى تەڭشەككە قايتۇرۇش</string>
+    <string name="settings_reset_confirm_title">ئەسلى تەڭشەككە قايتۇرامسىز؟</string>
+    <string name="settings_reset_confirm_msg">بارلىق تېما، تاختا، ئېگىزلىك ۋە ئەقلىي تەڭشەكلەرنى ئەسلى ھالىتىگە قايتۇرىدۇ.</string>
+    <string name="settings_reset_done">ئەسلى تەڭشەككە قايتۇرۇلدى</string>
+    <string name="settings_footer_realtime">بارلىق ئۆزگەرتىشلەر دەرھال ساقلىنىپ كۇنۇپكا تاختىسىدا ئىجرا بولىدۇ.</string>
+    <string name="dialog_confirm">جەزملەش</string>
+    <string name="dialog_cancel">بىكار قىلىش</string>
 
     <string name="subtype_uyghur">ئۇيغۇرچە</string>
     <string name="key_space">بوشلۇق</string>
@@ -33,5 +78,15 @@
     <string name="key_shift">چوڭ ھەرپ</string>
     <string name="key_symbols">بەلگە</string>
     <string name="key_letters">ھەرپ</string>
-    <string name="key_clipboard">چاپلاش</string>
+    <string name="key_clipboard">چاپلاش تاختىسى</string>
+    <string name="clipboard_empty">چاپلاش خاتىرىسى يوق\nكۆچۈرگەن مەزمۇن بۇ يەرگە چۈشىدۇ</string>
+    <string name="clipboard_clear_unpinned">مىخلانمىغانلارنى تازىلاش</string>
+    <string name="clipboard_cleared">تازىلاندى</string>
+    <string name="text_editing_title">تېكىست تەھرىرلەش</string>
+    <string name="edit_select">تاللاش</string>
+    <string name="edit_select_all">ھەممىنى</string>
+    <string name="edit_cut">كېسىش</string>
+    <string name="edit_copy">كۆچۈرۈش</string>
+    <string name="edit_paste">چاپلاش</string>
+    <string name="emoji_recent_empty">يېقىندا ئىشلەتكەن چىرايلار بۇ يەردە كۆرۈنىدۇ</string>
 </resources>

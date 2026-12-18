@@ -1,8 +1,19 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.UyghurKeyboard" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">#2F6F4E</item>
-        <item name="colorPrimaryDark">#1F4D36</item>
-        <item name="colorAccent">#C9A227</item>
+    <style name="Theme.UyghurKeyboard" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#80D6B0</item>
+        <item name="colorOnPrimary">#003827</item>
+        <item name="colorPrimaryContainer">#00513A</item>
+        <item name="colorOnPrimaryContainer">#B7F0D4</item>
+        <item name="colorSecondary">#B3CCBE</item>
+        <item name="colorOnSecondary">#1E352B</item>
+        <item name="colorSecondaryContainer">#354B40</item>
+        <item name="colorOnSecondaryContainer">#CFE9DA</item>
+        <item name="colorSurface">#101513</item>
+        <item name="colorSurfaceVariant">#404943</item>
+        <item name="colorOutline">#8A938C</item>
+        <item name="android:colorBackground">#0F1412</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
     </style>
 </resources>

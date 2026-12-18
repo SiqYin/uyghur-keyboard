@@ -1,30 +1,75 @@
 <resources>
     <string name="app_name">Anar キーボード</string>
+    <string name="app_subtitle">ウイグル語 &amp; ラテンウイグル文字オフラインキーボード</string>
 
     <string name="settings_title">Anar キーボード</string>
+    <string name="settings_setup_card_title">キーボードの状態</string>
+    <string name="settings_status_ready">有効かつ使用中</string>
+    <string name="settings_status_enabled_not_default">有効（未選択）</string>
+    <string name="settings_status_disabled">システムで未有効</string>
+    <string name="settings_enable_hint">システム設定で Anar キーボードを有効にしてから、入力方法として選択してください。</string>
+    <string name="settings_open_ime_settings">キーボードを有効化</string>
+    <string name="settings_switch_ime">キーボードを切り替え</string>
+
+    <string name="settings_section_default_layout">既定の表記</string>
+    <string name="settings_layout_uey">伝統ウイグル文字 (UEY)</string>
+    <string name="settings_layout_uly">ラテンウイグル文字 (ULY)</string>
+    <string name="settings_layout_footer">キーボードのツールバーからいつでも一時的に切り替えできます。</string>
+
+    <string name="settings_section_appearance">外観とレイアウト</string>
     <string name="settings_theme">テーマ</string>
+    <string name="settings_theme_system">システムに従う</string>
     <string name="settings_theme_light">ライト</string>
     <string name="settings_theme_dark">ダーク</string>
     <string name="settings_theme_eyecare">目に優しい</string>
-    <string name="settings_theme_system">システムに従う</string>
     <string name="settings_height">キーボードの高さ</string>
+    <string name="settings_height_compact">コンパクト</string>
+    <string name="settings_height_short">低め</string>
+    <string name="settings_height_standard">標準</string>
+    <string name="settings_height_tall">高め</string>
+    <string name="settings_height_extra_tall">特高</string>
+    <string name="settings_font">表示フォント</string>
+    <string name="settings_font_system">システムフォント</string>
+    <string name="settings_font_preview_sample">ئانا تىلىم — ئانار كىرگۈزگۈچ</string>
+    <string name="settings_number_row">数字行を表示</string>
+    <string name="settings_number_row_desc">文字キーの最上段に 1–0 数字行を固定表示します</string>
+    <string name="settings_key_popup">キーポップアップ</string>
+    <string name="settings_key_popup_desc">キーを押したときに文字バブルを表示します</string>
+
+    <string name="settings_section_input">ウイグル語入力とスマート補助</string>
+    <string name="settings_transliterate">スマートハムザ / 高速入力 (ئ)</string>
+    <string name="settings_transliterate_desc">語頭母音に ئ を自動付加し、独立 ئ キー直後の母音は重複させず音節として結合します</string>
+    <string name="settings_auto_space">自動スペース</string>
+    <string name="settings_auto_space_desc">単語の確定後および句読点後に自動でスペースを補います</string>
+    <string name="settings_smart_space_fix">誤スペース自動修正</string>
+    <string name="settings_smart_space_fix_desc">自動スペース直後に誤ってスペースを1回押すと75ms右へ進み即座に戻ります（2回目以降は通常スペース）</string>
+    <string name="settings_double_space_period">ダブルスペースピリオド</string>
+    <string name="settings_double_space_period_desc">待機中にスペースを2回連続で押すとピリオドとスペースに変換します</string>
+    <string name="settings_auto_capitalize">文頭自動大文字化（ULY / 英語）</string>
+    <string name="settings_auto_capitalize_desc">文頭で自動的に Shift を有効にします（ë / ö / ü 含む）</string>
+    <string name="settings_auto_correct">スペル自動補正</string>
+    <string name="settings_auto_correct_desc">前方一致がない場合に編集距離と ئ 省略許容候補を提案します</string>
+    <string name="settings_next_word_prediction">次単語予測</string>
+    <string name="settings_next_word_prediction_desc">KenLM 言語モデルによる次の単語の予測候補を表示します</string>
+    <string name="settings_remember_words">入力学習</string>
+    <string name="settings_remember_words_desc">入力した単語を記憶して候補順位を最適化します</string>
+
+    <string name="settings_section_feedback">触覚とサウンド</string>
     <string name="settings_vibrate">キー振動</string>
     <string name="settings_sound">キー音</string>
-    <string name="settings_default_layout">既定のキーボード</string>
-    <string name="settings_layout_uey">伝統ウイグル文字（UEY）</string>
-    <string name="settings_layout_uly">ラテンウイグル文字（ULY）</string>
-    <string name="settings_transliterate">高速ウイグル語（ئ を自動付加）</string>
-    <string name="settings_auto_space">自動スペース</string>
-    <string name="settings_auto_capitalize">自動大文字化（ë/ö/ü 含む）</string>
-    <string name="settings_auto_correct">自動修正（スペル）</string>
-    <string name="settings_number_row">数字行を表示</string>
-    <string name="settings_remember_words">入力記憶（入力した単語を記憶）</string>
-    <string name="settings_font">フォント</string>
-    <string name="settings_font_system">システムフォント</string>
+
+    <string name="settings_section_data">データと初期化</string>
     <string name="settings_clear_user_dict">ユーザー辞書を消去</string>
-    <string name="settings_clear_done">消去しました</string>
-    <string name="settings_enable_hint">設定 → システム → 言語と入力 → キーボード で本入力メソッドを有効にして切り替えてください。</string>
-    <string name="settings_open_ime_settings">入力メソッド設定を開く</string>
+    <string name="settings_clear_confirm_title">ユーザー辞書を消去しますか？</string>
+    <string name="settings_clear_confirm_msg">学習した個人単語履歴をすべて削除します（内蔵辞書には影響しません）。</string>
+    <string name="settings_clear_done">ユーザー辞書を消去しました</string>
+    <string name="settings_reset_defaults">初期設定に戻す</string>
+    <string name="settings_reset_confirm_title">初期設定に戻しますか？</string>
+    <string name="settings_reset_confirm_msg">テーマ、配列、高さ、スマート補助、振動設定をすべて既定値に戻します。</string>
+    <string name="settings_reset_done">初期設定に戻しました</string>
+    <string name="settings_footer_realtime">この画面のすべての変更は自動的に保存され、即座にキーボードへ反映されます。</string>
+    <string name="dialog_confirm">確定</string>
+    <string name="dialog_cancel">キャンセル</string>
 
     <string name="subtype_uyghur">ウイグル語</string>
     <string name="key_space">スペース</string>
@@ -34,4 +79,14 @@
     <string name="key_symbols">記号</string>
     <string name="key_letters">文字</string>
     <string name="key_clipboard">クリップボード</string>
+    <string name="clipboard_empty">クリップボード履歴はありません\nコピーしたテキストが自動で保存されます</string>
+    <string name="clipboard_clear_unpinned">固定解除項目を消去</string>
+    <string name="clipboard_cleared">クリップボードを消去しました</string>
+    <string name="text_editing_title">テキスト編集</string>
+    <string name="edit_select">選択</string>
+    <string name="edit_select_all">すべて選択</string>
+    <string name="edit_cut">切り取り</string>
+    <string name="edit_copy">コピー</string>
+    <string name="edit_paste">貼り付け</string>
+    <string name="emoji_recent_empty">最近使った絵文字がここに表示されます</string>
 </resources>

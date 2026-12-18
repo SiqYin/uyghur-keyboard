@@ -1,30 +1,75 @@
 <resources>
     <string name="app_name">Anar Keyboard</string>
+    <string name="app_subtitle">Uyghur &amp; Latin Offline Keyboard</string>
 
     <string name="settings_title">Anar Keyboard</string>
-    <string name="settings_theme">Theme</string>
+    <string name="settings_setup_card_title">Keyboard Status</string>
+    <string name="settings_status_ready">Enabled &amp; Active</string>
+    <string name="settings_status_enabled_not_default">Enabled (Not Active)</string>
+    <string name="settings_status_disabled">Not Enabled Yet</string>
+    <string name="settings_enable_hint">Enable Anar Keyboard in System Settings, then switch to it as your active input method.</string>
+    <string name="settings_open_ime_settings">Enable Keyboard</string>
+    <string name="settings_switch_ime">Switch Keyboard</string>
+
+    <string name="settings_section_default_layout">Default Script</string>
+    <string name="settings_layout_uey">Traditional (UEY)</string>
+    <string name="settings_layout_uly">Latin (ULY)</string>
+    <string name="settings_layout_footer">The script can also be toggled temporarily in the keyboard toolbar.</string>
+
+    <string name="settings_section_appearance">Appearance &amp; Layout</string>
+    <string name="settings_theme">Keyboard Theme</string>
+    <string name="settings_theme_system">Follow System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_theme_eyecare">Eye care</string>
-    <string name="settings_theme_system">Follow system</string>
-    <string name="settings_height">Keyboard height</string>
-    <string name="settings_vibrate">Key vibration</string>
-    <string name="settings_sound">Key sound</string>
-    <string name="settings_default_layout">Default keyboard</string>
-    <string name="settings_layout_uey">Traditional Uyghur (UEY)</string>
-    <string name="settings_layout_uly">Latin Uyghur (ULY)</string>
-    <string name="settings_transliterate">Fast Uyghur (auto add hamza)</string>
-    <string name="settings_auto_space">Auto space</string>
-    <string name="settings_auto_capitalize">Auto capitalize (incl. ë/ö/ü)</string>
-    <string name="settings_auto_correct">Auto-correct (spelling)</string>
-    <string name="settings_number_row">Show number row</string>
-    <string name="settings_remember_words">Input memory (remember typed words)</string>
-    <string name="settings_font">Font</string>
-    <string name="settings_font_system">System font</string>
-    <string name="settings_clear_user_dict">Clear user dictionary</string>
-    <string name="settings_clear_done">Cleared</string>
-    <string name="settings_enable_hint">Enable and switch to this keyboard in Settings → System → Languages and input → Keyboards.</string>
-    <string name="settings_open_ime_settings">Open input method settings</string>
+    <string name="settings_theme_eyecare">Eyecare</string>
+    <string name="settings_height">Keyboard Height</string>
+    <string name="settings_height_compact">Compact</string>
+    <string name="settings_height_short">Short</string>
+    <string name="settings_height_standard">Standard</string>
+    <string name="settings_height_tall">Tall</string>
+    <string name="settings_height_extra_tall">Extra Tall</string>
+    <string name="settings_font">Uyghur Display Font</string>
+    <string name="settings_font_system">System Font</string>
+    <string name="settings_font_preview_sample">ئانا تىلىم — ئانار كىرگۈزگۈچ</string>
+    <string name="settings_number_row">Show Number Row</string>
+    <string name="settings_number_row_desc">Pin 1–0 number keys above the top letter row</string>
+    <string name="settings_key_popup">Key Press Popup</string>
+    <string name="settings_key_popup_desc">Show enlarged character bubble above pressed keys</string>
+
+    <string name="settings_section_input">Uyghur Input &amp; Smart Assist</string>
+    <string name="settings_transliterate">Smart Hamza (Fast Uyghur)</string>
+    <string name="settings_transliterate_desc">Auto-prepend ئ for word-initial vowels; typing after explicit ئ combines cleanly without duplicating ئ</string>
+    <string name="settings_auto_space">Auto Space</string>
+    <string name="settings_auto_space_desc">Insert a space automatically after words and punctuation</string>
+    <string name="settings_smart_space_fix">Accidental Space Fix</string>
+    <string name="settings_smart_space_fix_desc">Briefly flashes once then snaps back if Space is tapped right after an auto-space; a second tap inserts normally</string>
+    <string name="settings_double_space_period">Double-Space Period</string>
+    <string name="settings_double_space_period_desc">Double-tap Space in idle state to insert a period and space</string>
+    <string name="settings_auto_capitalize">Auto Capitalize (ULY &amp; EN)</string>
+    <string name="settings_auto_capitalize_desc">Automatically capitalize at sentence start (including ë, ö, ü)</string>
+    <string name="settings_auto_correct">Spelling Correction</string>
+    <string name="settings_auto_correct_desc">Suggest spelling &amp; hamza tolerance corrections when no exact prefix matches</string>
+    <string name="settings_next_word_prediction">Next-Word Prediction</string>
+    <string name="settings_next_word_prediction_desc">KenLM neural n-gram predictions for the following word</string>
+    <string name="settings_remember_words">Input Memory</string>
+    <string name="settings_remember_words_desc">Learn words you type to improve ranking</string>
+
+    <string name="settings_section_feedback">Haptics &amp; Audio</string>
+    <string name="settings_vibrate">Key Vibration</string>
+    <string name="settings_sound">Key Sound</string>
+
+    <string name="settings_section_data">Data &amp; Reset</string>
+    <string name="settings_clear_user_dict">Clear User Dictionary</string>
+    <string name="settings_clear_confirm_title">Clear User Dictionary?</string>
+    <string name="settings_clear_confirm_msg">Remove all learned personal words from local storage?</string>
+    <string name="settings_clear_done">User dictionary cleared</string>
+    <string name="settings_reset_defaults">Restore Factory Defaults</string>
+    <string name="settings_reset_confirm_title">Restore Factory Defaults?</string>
+    <string name="settings_reset_confirm_msg">Reset theme, layout, height, smart assist, and feedback options to factory defaults?</string>
+    <string name="settings_reset_done">Restored factory defaults</string>
+    <string name="settings_footer_realtime">All changes save automatically and apply to the keyboard in real time.</string>
+    <string name="dialog_confirm">Confirm</string>
+    <string name="dialog_cancel">Cancel</string>
 
     <string name="subtype_uyghur">Uyghur</string>
     <string name="key_space">Space</string>
@@ -34,4 +79,14 @@
     <string name="key_symbols">Symbols</string>
     <string name="key_letters">Letters</string>
     <string name="key_clipboard">Clipboard</string>
+    <string name="clipboard_empty">No clipboard entries yet.\nCopied text will appear here automatically.</string>
+    <string name="clipboard_clear_unpinned">Clear unpinned entries</string>
+    <string name="clipboard_cleared">Clipboard cleared</string>
+    <string name="text_editing_title">Text Editing</string>
+    <string name="edit_select">Select</string>
+    <string name="edit_select_all">Select All</string>
+    <string name="edit_cut">Cut</string>
+    <string name="edit_copy">Copy</string>
+    <string name="edit_paste">Paste</string>
+    <string name="emoji_recent_empty">Recently used emojis will appear here</string>
 </resources>

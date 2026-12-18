@@ -73,12 +73,15 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 1.0.9
+            Anar Keyboard 2.0.0
 
-            - Uyghur hamza separator: Latin (ULY) now renders a medial hamza as an apostrophe (e.g. da'im, a'ile, sen'et) and a new ' key types it; a word-initial hamza vowel is still written without the sign
-            - Traditional (UEY) keyboard: restored the independent hamza carrier key (space-right), as in Badam
-            - The separator participates in lookup / candidates / correction / next-word prediction (shared transliteration)
-            - Includes 1.0.8: first-letter capitalisation (Uyghur style), automatic space restore between words, period key, working delete key, title = app name
+            - Material You overhaul: redesigned keyboard, 44dp toolbar, tonal candidates & expandable grid, key press popups, swipe-delete word, spacebar cursor track, and M3 Settings with smooth capsule toggles & continuous segmented sliders
+            - UEY independent hamza (ئ) fix: typing ئ followed by a vowel combines cleanly (ن + ئ + ا + ي → نئاي, matching ULY n'ay) with zero double-hamza bug
+            - ULY apostrophe (') candidate fix: picking pure-Latin candidates after ' no longer inserts an extra space before the word
+            - Unified bottom row layout: comma & period flank Space symmetrically, ئ / ' placed immediately right of period, Emoji & ?123 left of comma
+            - Emoji picker overhaul: 10 Unicode categories (Recent + 9 standard groups, 1,906 emojis), animated category tabs, persisted recents
+            - New panels: Material Clipboard manager (pin/unpin, delete, clear unpinned) & Text Editing panel (D-pad, Select toggle, Home/End, Cut/Copy/Paste)
+            - Smart space fix (flash-and-snapback on accidental space), double-space period, 5 keyboard height tiers, live Uyghur font preview picker, and Restore Factory Defaults
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false
