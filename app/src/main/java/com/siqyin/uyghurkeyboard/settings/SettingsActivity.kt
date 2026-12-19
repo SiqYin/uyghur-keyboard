@@ -1,11 +1,18 @@
 package com.siqyin.uyghurkeyboard.settings
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.TypedValue
@@ -18,8 +25,11 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.TextView
+import androidx.appcompat.R as AppCompatR
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.ColorUtils
+import androidx.core.os.ConfigurationCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -39,6 +49,9 @@ import com.siqyin.uyghurkeyboard.ui.ContinuousSegmentSlider
 import com.siqyin.uyghurkeyboard.ui.FontOption
 import com.siqyin.uyghurkeyboard.ui.Fonts
 import com.siqyin.uyghurkeyboard.ui.PillSegmentedToggle
+import com.siqyin.uyghurkeyboard.update.UpdateChecker
+import com.siqyin.uyghurkeyboard.update.UpdateNotifier
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
@@ -67,6 +80,14 @@ class SettingsActivity : AppCompatActivity() {
     private val switchSyncCallbacks = mutableListOf<() -> Unit>()
     private var suppressSwitchCallbacks = false
 
+    private val updateExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingUpdateResult: UpdateChecker.Result? = null
+    private var updateDialog: AlertDialog? = null
+    private var notificationPermissionDialog: AlertDialog? = null
+    private var lastUpdateActionAtMs = 0L
+    private var manualCheckInProgress = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         store = SettingsStore(this)
         AppTheme.apply(store.themeMode)
@@ -74,17 +95,43 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (resources.configuration.locales[0]?.language == "ug") {
+        if (ConfigurationCompat.getLocales(resources.configuration)[0]?.language == "ug") {
             window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
 
         buildUi()
         refreshStatusCard()
+        maybeRequestNotificationPermission()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        checkAppUpdateOnOpen()
     }
 
     override fun onResume() {
         super.onResume()
         refreshStatusCard()
+    }
+
+    override fun onDestroy() {
+        updateDialog?.dismiss()
+        notificationPermissionDialog?.dismiss()
+        updateExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_POST_NOTIFICATIONS) return
+        if (grantResults.getOrNull(0) == PackageManager.PERMISSION_GRANTED) {
+            pendingUpdateResult?.let { pushUpdateNotificationIfNeeded(it) }
+        }
+        maybeShowPendingUpdateDialog(force = false)
     }
 
     private fun buildUi() {
@@ -142,6 +189,10 @@ class SettingsActivity : AppCompatActivity() {
         // Section: Haptics & Audio
         mainContainer.addView(makeSectionHeader(R.string.settings_section_feedback))
         mainContainer.addView(buildFeedbackCard())
+
+        // Section: Updates
+        mainContainer.addView(makeSectionHeader(R.string.settings_section_updates))
+        mainContainer.addView(buildUpdatesCard())
 
         // Section: Data & Reset
         mainContainer.addView(makeSectionHeader(R.string.settings_section_data))
@@ -540,39 +591,69 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildInputCard(): MaterialCardView {
         val (card, body) = makeCard()
-        val items = listOf(
-            Triple(R.string.settings_transliterate, R.string.settings_transliterate_desc) {
-                Pair({ store.fastUyghur }, { v: Boolean -> store.fastUyghur = v })
-            },
-            Triple(R.string.settings_auto_space, R.string.settings_auto_space_desc) {
-                Pair({ store.autoSpace }, { v: Boolean -> store.autoSpace = v })
-            },
-            Triple(R.string.settings_smart_space_fix, R.string.settings_smart_space_fix_desc) {
-                Pair({ store.smartSpaceFix }, { v: Boolean -> store.smartSpaceFix = v })
-            },
-            Triple(R.string.settings_double_space_period, R.string.settings_double_space_period_desc) {
-                Pair({ store.doubleSpacePeriod }, { v: Boolean -> store.doubleSpacePeriod = v })
-            },
-            Triple(R.string.settings_auto_capitalize, R.string.settings_auto_capitalize_desc) {
-                Pair({ store.autoCapitalize }, { v: Boolean -> store.autoCapitalize = v })
-            },
-            Triple(R.string.settings_auto_correct, R.string.settings_auto_correct_desc) {
-                Pair({ store.autoCorrect }, { v: Boolean -> store.autoCorrect = v })
-            },
-            Triple(R.string.settings_next_word_prediction, R.string.settings_next_word_prediction_desc) {
-                Pair({ store.nextWordPrediction }, { v: Boolean -> store.nextWordPrediction = v })
-            },
-            Triple(R.string.settings_remember_words, R.string.settings_remember_words_desc) {
-                Pair({ store.rememberWords }, { v: Boolean -> store.rememberWords = v })
-            }
+        addSwitchRow(
+            body,
+            R.string.settings_transliterate,
+            R.string.settings_transliterate_desc,
+            getter = { store.fastUyghur },
+            setter = { store.fastUyghur = it }
         )
-
-        items.forEachIndexed { idx, (titleRes, descRes, accessorFactory) ->
-            if (idx > 0) body.addView(makeDivider())
-            val (getter, setter) = accessorFactory()
-            addSwitchRow(body, titleRes, descRes, getter, setter)
-        }
-
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
+            R.string.settings_auto_space,
+            R.string.settings_auto_space_desc,
+            getter = { store.autoSpace },
+            setter = { store.autoSpace = it }
+        )
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
+            R.string.settings_smart_space_fix,
+            R.string.settings_smart_space_fix_desc,
+            getter = { store.smartSpaceFix },
+            setter = { store.smartSpaceFix = it }
+        )
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
+            R.string.settings_double_space_period,
+            R.string.settings_double_space_period_desc,
+            getter = { store.doubleSpacePeriod },
+            setter = { store.doubleSpacePeriod = it }
+        )
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
+            R.string.settings_auto_capitalize,
+            R.string.settings_auto_capitalize_desc,
+            getter = { store.autoCapitalize },
+            setter = { store.autoCapitalize = it }
+        )
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
+            R.string.settings_auto_correct,
+            R.string.settings_auto_correct_desc,
+            getter = { store.autoCorrect },
+            setter = { store.autoCorrect = it }
+        )
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
+            R.string.settings_next_word_prediction,
+            R.string.settings_next_word_prediction_desc,
+            getter = { store.nextWordPrediction },
+            setter = { store.nextWordPrediction = it }
+        )
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
+            R.string.settings_remember_words,
+            R.string.settings_remember_words_desc,
+            getter = { store.rememberWords },
+            setter = { store.rememberWords = it }
+        )
         return card
     }
 
@@ -594,6 +675,166 @@ class SettingsActivity : AppCompatActivity() {
             setter = { store.sound = it }
         )
         return card
+    }
+
+    private fun buildUpdatesCard(): MaterialCardView {
+        val (card, body) = makeCard()
+        addSwitchRow(
+            body,
+            R.string.settings_auto_check_updates,
+            R.string.settings_auto_check_updates_desc,
+            getter = { store.autoCheckUpdates },
+            setter = { store.autoCheckUpdates = it }
+        )
+        body.addView(makeDivider())
+        val btnWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(14))
+        }
+        val btnCheckNow = MaterialButton(
+            this,
+            null,
+            MaterialR.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = getString(R.string.settings_check_updates_now)
+            isAllCaps = false
+            setOnClickListener { runManualUpdateCheck(this) }
+        }
+        btnWrap.addView(
+            btnCheckNow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        body.addView(btnWrap)
+        return card
+    }
+
+    private fun maybeRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (!store.autoCheckUpdates) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            return
+        }
+        if (store.notificationPermissionPrompted) return
+        notificationPermissionDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.notification_permission_title)
+            .setMessage(R.string.notification_permission_message)
+            .setNegativeButton(R.string.i_do_not_need_it) { _, _ ->
+                store.notificationPermissionPrompted = true
+            }
+            .setPositiveButton(R.string.grant_permission) { _, _ ->
+                store.notificationPermissionPrompted = true
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_POST_NOTIFICATIONS)
+            }
+            .setOnDismissListener {
+                notificationPermissionDialog = null
+                maybeShowPendingUpdateDialog(force = false)
+            }
+            .show()
+    }
+
+    private fun checkAppUpdateOnOpen() {
+        if (!store.autoCheckUpdates) return
+        val appCtx = applicationContext
+        runCatching {
+            updateExecutor.execute {
+                val result = runCatching { UpdateChecker.fetchLatestAvailable(appCtx) }.getOrNull()
+                    ?: return@execute
+                mainHandler.post {
+                    if (isFinishing || isDestroyed) return@post
+                    pendingUpdateResult = result
+                    pushUpdateNotificationIfNeeded(result)
+                    maybeShowPendingUpdateDialog(force = false)
+                }
+            }
+        }
+    }
+
+    private fun runManualUpdateCheck(button: MaterialButton) {
+        if (manualCheckInProgress) return
+        manualCheckInProgress = true
+        val originalLabel = getString(R.string.settings_check_updates_now)
+        button.isEnabled = false
+        button.text = getString(R.string.update_checking)
+        val appCtx = applicationContext
+        runCatching {
+            updateExecutor.execute {
+                val outcome = runCatching { UpdateChecker.checkNow(appCtx) }
+                    .getOrElse { UpdateChecker.CheckOutcome.Failed }
+                mainHandler.post {
+                    manualCheckInProgress = false
+                    if (isFinishing || isDestroyed) return@post
+                    button.isEnabled = true
+                    button.text = originalLabel
+                    when (outcome) {
+                        is UpdateChecker.CheckOutcome.UpdateAvailable -> {
+                            pendingUpdateResult = outcome.result
+                            pushUpdateNotificationIfNeeded(outcome.result)
+                            maybeShowPendingUpdateDialog(force = true)
+                        }
+                        is UpdateChecker.CheckOutcome.UpToDate -> {
+                            Snackbar.make(
+                                rootScroll,
+                                getString(R.string.update_up_to_date, outcome.currentVersion),
+                                Snackbar.LENGTH_SHORT
+                            ).show()
+                        }
+                        UpdateChecker.CheckOutcome.Failed -> {
+                            Snackbar.make(
+                                rootScroll,
+                                R.string.update_check_failed,
+                                Snackbar.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+            }
+        }.onFailure {
+            manualCheckInProgress = false
+            button.isEnabled = true
+            button.text = originalLabel
+        }
+    }
+
+    private fun pushUpdateNotificationIfNeeded(result: UpdateChecker.Result) {
+        val appCtx = applicationContext
+        if (!UpdateChecker.shouldNotify(store, result.latestVersion)) return
+        if (!UpdateNotifier.canNotify(appCtx)) return
+        runCatching {
+            UpdateNotifier.show(appCtx, result.latestVersion, result.pageUrl)
+            UpdateChecker.markNotified(store, result.latestVersion)
+        }
+    }
+
+    private fun maybeShowPendingUpdateDialog(force: Boolean) {
+        if (isFinishing || isDestroyed) return
+        if (updateDialog?.isShowing == true || notificationPermissionDialog?.isShowing == true) return
+        if (!force && lastUpdateActionAtMs > 0L && SystemClock.elapsedRealtime() - lastUpdateActionAtMs < 30_000L) {
+            return
+        }
+        val result = pendingUpdateResult ?: return
+        if (!force && !UpdateChecker.shouldShowDialog(store, result.latestVersion)) return
+
+        updateDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.update_dialog_title)
+            .setMessage(getString(R.string.update_dialog_message, result.latestVersion))
+            .setPositiveButton(R.string.update_action_now) { _, _ ->
+                lastUpdateActionAtMs = SystemClock.elapsedRealtime()
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.pageUrl)))
+                }
+            }
+            .setNegativeButton(R.string.update_action_later) { _, _ ->
+                UpdateChecker.markDismissed(store, result.latestVersion)
+                UpdateNotifier.cancel(this)
+                pendingUpdateResult = null
+            }
+            .setOnDismissListener {
+                updateDialog = null
+            }
+            .show()
     }
 
     private fun buildDataCard(): MaterialCardView {
@@ -622,7 +863,7 @@ class SettingsActivity : AppCompatActivity() {
 
         val errorColor = MaterialColors.getColor(
             this,
-            MaterialR.attr.colorError,
+            AppCompatR.attr.colorError,
             AnarColorTokens.resolvePrimary(this)
         )
         val btnResetDefaults = MaterialButton(
@@ -791,9 +1032,13 @@ class SettingsActivity : AppCompatActivity() {
             radius = dp(20).toFloat()
             cardElevation = 0f
             strokeWidth = dp(1)
-            strokeColor = ColorUtils.setAlphaComponent(
-                AnarColorTokens.resolveOutlineVariant(context),
-                110
+            setStrokeColor(
+                ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(
+                        AnarColorTokens.resolveOutlineVariant(context),
+                        110
+                    )
+                )
             )
             setCardBackgroundColor(AnarColorTokens.resolveSurfaceContainerLow(context))
             layoutParams = LinearLayout.LayoutParams(
@@ -904,4 +1149,8 @@ class SettingsActivity : AppCompatActivity() {
             value.toFloat(),
             resources.displayMetrics
         ).roundToInt()
+
+    companion object {
+        private const val REQ_POST_NOTIFICATIONS = 1001
+    }
 }

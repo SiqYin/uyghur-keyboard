@@ -89,4 +89,22 @@
     <string name="edit_copy">コピー</string>
     <string name="edit_paste">貼り付け</string>
     <string name="emoji_recent_empty">最近使った絵文字がここに表示されます</string>
+    <string name="settings_section_updates">アップデート</string>
+    <string name="settings_auto_check_updates">アップデートを自動確認</string>
+    <string name="settings_auto_check_updates_desc">アプリ起動時に新バージョンを確認し通知します</string>
+    <string name="settings_check_updates_now">今すぐアップデートを確認</string>
+    <string name="update_checking">アップデートを確認中…</string>
+    <string name="update_up_to_date">最新バージョンです (v%1$s)</string>
+    <string name="update_check_failed">アップデートの確認に失敗しました。後ほど再試行してください。</string>
+    <string name="update_dialog_title">新しいバージョンが見つかりました</string>
+    <string name="update_dialog_message">Anar キーボードの新しいバージョン v%1$s が公開されました。ダウンロードページへ移動しますか？</string>
+    <string name="update_action_now">更新</string>
+    <string name="update_action_later">後で更新</string>
+    <string name="update_notification_message">Anar キーボード v%1$s が公開されました。「更新」をタップしてダウンロードしてください。</string>
+    <string name="update_channel_name">アプリの更新</string>
+    <string name="update_channel_desc">Anar キーボードの新しいバージョンを検出したときに通知します</string>
+    <string name="notification_permission_title">アップデート通知を許可</string>
+    <string name="notification_permission_message">新しいバージョンが公開された際に通知を受け取るため、通知権限を許可してください。</string>
+    <string name="grant_permission">許可</string>
+    <string name="i_do_not_need_it">後で</string>
 </resources>

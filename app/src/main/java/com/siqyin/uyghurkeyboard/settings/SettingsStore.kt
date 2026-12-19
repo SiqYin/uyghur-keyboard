@@ -76,6 +76,22 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean("sound", false)
         set(value) { prefs.edit().putBoolean("sound", value).apply() }
 
+    var autoCheckUpdates: Boolean
+        get() = prefs.getBoolean("auto_check_updates", true)
+        set(value) { prefs.edit().putBoolean("auto_check_updates", value).apply() }
+
+    var updateNotifiedFor: String
+        get() = prefs.getString("update_notified_for", "") ?: ""
+        set(value) { prefs.edit().putString("update_notified_for", value).apply() }
+
+    var updateDismissedFor: String
+        get() = prefs.getString("update_dismissed_for", "") ?: ""
+        set(value) { prefs.edit().putString("update_dismissed_for", value).apply() }
+
+    var notificationPermissionPrompted: Boolean
+        get() = prefs.getBoolean("notification_permission_prompted", false)
+        set(value) { prefs.edit().putBoolean("notification_permission_prompted", value).apply() }
+
     /** Reset all keyboard settings to factory defaults (keeps user_dict intact). */
     fun resetToDefaults() {
         prefs.edit()
@@ -95,6 +111,8 @@ class SettingsStore(context: Context) {
             .putBoolean("remember_words", true)
             .putBoolean("vibrate", true)
             .putBoolean("sound", false)
+            .putBoolean("auto_check_updates", true)
+            .putString("update_dismissed_for", "")
             .apply()
     }
 

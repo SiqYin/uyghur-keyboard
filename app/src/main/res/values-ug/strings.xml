@@ -89,4 +89,22 @@
     <string name="edit_copy">كۆچۈرۈش</string>
     <string name="edit_paste">چاپلاش</string>
     <string name="emoji_recent_empty">يېقىندا ئىشلەتكەن چىرايلار بۇ يەردە كۆرۈنىدۇ</string>
+    <string name="settings_section_updates">يېڭىلاش</string>
+    <string name="settings_auto_check_updates">يېڭى نەشرىنى ئاپتوماتىك تەكشۈرۈش</string>
+    <string name="settings_auto_check_updates_desc">ئەپنى ئاچقاندا يېڭى نەشرىنى تەكشۈرۈپ ئۇقتۇرۇش قىلىدۇ</string>
+    <string name="settings_check_updates_now">يېڭىلاش تەكشۈرۈش</string>
+    <string name="update_checking">يېڭىلاش تەكشۈرۈلۈۋاتىدۇ…</string>
+    <string name="update_up_to_date">ھازىر ئەڭ يېڭى نەشرى (v%1$s)</string>
+    <string name="update_check_failed">يېڭىلاشنى تەكشۈرگىلى بولمىدى، سەل تۇرۇپ قايتا سىناڭ.</string>
+    <string name="update_dialog_title">يېڭى نەشرى بايقالدى</string>
+    <string name="update_dialog_message">ئانار كىرگۈزگۈچنىڭ يېڭى نەشرى v%1$s تارقىتىلدى. چۈشۈرۈش بېتىگە بارامسىز؟</string>
+    <string name="update_action_now">يېڭىلاش</string>
+    <string name="update_action_later">ھازىر ئەمەس</string>
+    <string name="update_notification_message">ئانار كىرگۈزگۈچ v%1$s تارقىتىلدى، «يېڭىلاش» نى بېسىپ چۈشۈرۈڭ.</string>
+    <string name="update_channel_name">نەشرىنى يېڭىلاش</string>
+    <string name="update_channel_desc">ئانار كىرگۈزگۈچنىڭ يېڭى نەشرى بايقالغاندا ئۇقتۇرىدۇ</string>
+    <string name="notification_permission_title">يېڭىلاش ئۇقتۇرۇشىغا رۇخسەت قىلىش</string>
+    <string name="notification_permission_message">يېڭى نەشرى چىققاندا ۋاقتىدا خەۋەر قىلىش ئۈچۈن ئۇقتۇرۇش رۇخسىتى بېرىڭ.</string>
+    <string name="grant_permission">رۇخسەت قىلىش</string>
+    <string name="i_do_not_need_it">ھازىر لازىم ئەمەس</string>
 </resources>

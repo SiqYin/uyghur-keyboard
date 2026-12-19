@@ -73,15 +73,12 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 2.0.0
+            Anar Keyboard 2.0.1
 
-            - Material You overhaul: redesigned keyboard, 44dp toolbar, tonal candidates & expandable grid, key press popups, swipe-delete word, spacebar cursor track, and M3 Settings with smooth capsule toggles & continuous segmented sliders
-            - UEY independent hamza (ئ) fix: typing ئ followed by a vowel combines cleanly (ن + ئ + ا + ي → نئاي, matching ULY n'ay) with zero double-hamza bug
-            - ULY apostrophe (') candidate fix: picking pure-Latin candidates after ' no longer inserts an extra space before the word
-            - Unified bottom row layout: comma & period flank Space symmetrically, ئ / ' placed immediately right of period, Emoji & ?123 left of comma
-            - Emoji picker overhaul: 10 Unicode categories (Recent + 9 standard groups, 1,906 emojis), animated category tabs, persisted recents
-            - New panels: Material Clipboard manager (pin/unpin, delete, clear unpinned) & Text Editing panel (D-pad, Select toggle, Home/End, Cut/Copy/Paste)
-            - Smart space fix (flash-and-snapback on accidental space), double-space period, 5 keyboard height tiers, live Uyghur font preview picker, and Restore Factory Defaults
+            - Fixed v2.0.0 build errors (non-transitive AppCompat color attrs, Android SDK TransitionManager, and SettingsActivity Kotlin syntax) so v2.0.x builds & releases cleanly
+            - Added GitHub Releases update detection (API + 302 redirect fallback), in-app update dialog with per-version "Not Now" suppression, Android system update notifications (with Android 13+ permission rationale), and background 6-hour periodic check
+            - Added Updates section in Settings with Auto-Check toggle and manual "Check for Updates Now" button across all 5 locales (EN / zh-CN / zh-TW / UG / JA)
+            - Includes full 2.0.0 Material You overhaul: redesigned keyboard, 44dp toolbar, UEY hamza (ئ) & ULY apostrophe (') fixes, aligned bottom row, 10-category emoji picker (1,906 emojis), clipboard manager, text editing panel, smart space fix, and M3 Settings
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false

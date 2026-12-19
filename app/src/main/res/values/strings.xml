@@ -89,4 +89,23 @@
     <string name="edit_copy">Copy</string>
     <string name="edit_paste">Paste</string>
     <string name="emoji_recent_empty">Recently used emojis will appear here</string>
+
+    <string name="settings_section_updates">Updates</string>
+    <string name="settings_auto_check_updates">Auto-Check for Updates</string>
+    <string name="settings_auto_check_updates_desc">Check GitHub Releases on launch and notify when a new version is available</string>
+    <string name="settings_check_updates_now">Check for Updates Now</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">Already up to date (v%1$s)</string>
+    <string name="update_check_failed">Unable to check for updates. Please try again later.</string>
+    <string name="update_dialog_title">New Version Available</string>
+    <string name="update_dialog_message">Anar Keyboard v%1$s is now available. Would you like to open the download page?</string>
+    <string name="update_action_now">Update</string>
+    <string name="update_action_later">Not Now</string>
+    <string name="update_notification_message">Anar Keyboard v%1$s is available. Tap Update to download.</string>
+    <string name="update_channel_name">App Updates</string>
+    <string name="update_channel_desc">Notifies when a new version of Anar Keyboard is available</string>
+    <string name="notification_permission_title">Allow Update Notifications</string>
+    <string name="notification_permission_message">Allow notifications so Anar Keyboard can alert you when a new release is available.</string>
+    <string name="grant_permission">Allow</string>
+    <string name="i_do_not_need_it">Not Now</string>
 </resources>

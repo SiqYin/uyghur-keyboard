@@ -14,6 +14,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import androidx.appcompat.R as AppCompatR
 import androidx.core.graphics.ColorUtils
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.google.android.material.R as MaterialR
@@ -27,7 +28,7 @@ import kotlin.math.roundToInt
 object AnarColorTokens {
 
     fun resolvePrimary(context: Context): Int =
-        MaterialColors.getColor(context, MaterialR.attr.colorPrimary, Color.parseColor("#3B6939"))
+        MaterialColors.getColor(context, AppCompatR.attr.colorPrimary, Color.parseColor("#3B6939"))
 
     fun resolveOnPrimary(context: Context): Int =
         MaterialColors.getColor(context, MaterialR.attr.colorOnPrimary, Color.WHITE)

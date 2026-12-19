@@ -10,8 +10,11 @@ import android.graphics.drawable.RippleDrawable
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.transition.Fade
+import android.transition.TransitionManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -24,8 +27,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.transition.Fade
-import androidx.transition.TransitionManager
 import com.siqyin.uyghurkeyboard.engine.Candidate
 import com.siqyin.uyghurkeyboard.engine.InputLogic
 import com.siqyin.uyghurkeyboard.engine.KenLmScorer
@@ -45,7 +46,10 @@ import com.siqyin.uyghurkeyboard.settings.SettingsStore
 import com.siqyin.uyghurkeyboard.ui.AppTheme
 import com.siqyin.uyghurkeyboard.ui.Fonts
 import com.siqyin.uyghurkeyboard.ui.Palette
+import com.siqyin.uyghurkeyboard.update.UpdateChecker
+import com.siqyin.uyghurkeyboard.update.UpdateNotifier
 import java.util.ArrayDeque
+import java.util.concurrent.Executors
 
 /**
  * Main IME Service for Anar Keyboard (v2.0.0).
@@ -85,6 +89,8 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     private var lastShiftTime = 0L
     private var clipboardManager: ClipboardManager? = null
     private val contextWords = ArrayDeque<String>()
+    private var lastUpdateCheckElapsedMs = 0L
+    private val updateExecutor = Executors.newSingleThreadExecutor()
 
     private val punctuationSet = setOf("،", "؛", "؟", "۔", ",", ".", "!", "?", ";", ":", "…", "\"")
     private val sentenceEnd = setOf("۔", "؟", "!", "?", ".")
@@ -334,6 +340,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         refreshRows()
         logic.refreshAutoCap()
         syncToolbar()
+        maybeCheckUpdateInBackground()
     }
 
     override fun onUpdateSelection(
@@ -353,6 +360,33 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     override fun onFinishInputView(finishingInput: Boolean) {
         logic.commitPending()
         super.onFinishInputView(finishingInput)
+    }
+
+    override fun onDestroy() {
+        updateExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun maybeCheckUpdateInBackground() {
+        if (!store.autoCheckUpdates) return
+        val now = SystemClock.elapsedRealtime()
+        if (lastUpdateCheckElapsedMs != 0L && now - lastUpdateCheckElapsedMs < UPDATE_CHECK_INTERVAL_MS) {
+            return
+        }
+        lastUpdateCheckElapsedMs = now
+        val appCtx = applicationContext
+        runCatching {
+            updateExecutor.execute {
+                val update = runCatching { UpdateChecker.fetchLatestAvailable(appCtx) }.getOrNull()
+                    ?: return@execute
+                if (!UpdateChecker.shouldNotify(store, update.latestVersion)) return@execute
+                if (!UpdateNotifier.canNotify(appCtx)) return@execute
+                runCatching {
+                    UpdateNotifier.show(appCtx, update.latestVersion, update.pageUrl)
+                    UpdateChecker.markNotified(store, update.latestVersion)
+                }
+            }
+        }
     }
 
     private fun applyThemeAndPrefs() {
@@ -731,4 +765,8 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val UPDATE_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000L
+    }
 }
