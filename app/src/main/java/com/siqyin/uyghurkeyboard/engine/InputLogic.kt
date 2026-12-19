@@ -233,7 +233,7 @@ class InputLogic(
 
         if (doubleSpacePeriod && now - lastSpaceTime in 1..350 && charBeforeCursor(connection) == ' ') {
             val before2 = connection.getTextBeforeCursor(2, 0)
-            if (before2 != null && before2.length == 2 && !before2[0].isWhitespace() && before2[0] !in SENTENCE_END) {
+            if (before2 != null && before2.length == 2 && !before2[0].isWhitespace() && before2[0].toString() !in SENTENCE_END) {
                 connection.deleteSurroundingText(1, 0)
                 connection.commitText(". ", 1)
                 hasTrailingAutoSpace = true
