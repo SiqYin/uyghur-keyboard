@@ -82,7 +82,7 @@
     <string name="clipboard_empty">クリップボード履歴はありません\nコピーしたテキストが自動で保存されます</string>
     <string name="clipboard_clear_unpinned">固定解除項目を消去</string>
     <string name="clipboard_cleared">クリップボードを消去しました</string>
-    <string name="text_editing_title">テキスト編集</string>
+    <string name="text_editing_title">カーソル操作</string>
     <string name="edit_select">選択</string>
     <string name="edit_select_all">すべて選択</string>
     <string name="edit_cut">切り取り</string>

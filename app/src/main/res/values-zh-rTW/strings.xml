@@ -82,7 +82,7 @@
     <string name="clipboard_empty">尚無剪貼簿記錄\n複製文字後將自動收錄於此</string>
     <string name="clipboard_clear_unpinned">清除未釘選項目</string>
     <string name="clipboard_cleared">已清理剪貼簿</string>
-    <string name="text_editing_title">文字編輯</string>
+    <string name="text_editing_title">游標控制</string>
     <string name="edit_select">選取</string>
     <string name="edit_select_all">全選</string>
     <string name="edit_cut">剪下</string>

@@ -82,7 +82,7 @@
     <string name="clipboard_empty">No clipboard entries yet.\nCopied text will appear here automatically.</string>
     <string name="clipboard_clear_unpinned">Clear unpinned entries</string>
     <string name="clipboard_cleared">Clipboard cleared</string>
-    <string name="text_editing_title">Text Editing</string>
+    <string name="text_editing_title">Cursor Control</string>
     <string name="edit_select">Select</string>
     <string name="edit_select_all">Select All</string>
     <string name="edit_cut">Cut</string>

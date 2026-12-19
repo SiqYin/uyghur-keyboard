@@ -94,7 +94,7 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
         clipBtn = makeToolButton(R.drawable.ic_clipboard, context.getString(R.string.key_clipboard)) {
             listener?.onOpenClipboard()
         }
-        editBtn = makeToolButton(R.drawable.ic_cursor_move, context.getString(R.string.text_editing_title)) {
+        editBtn = makeToolButton(R.drawable.ic_cursor_pad_24, context.getString(R.string.text_editing_title)) {
             listener?.onOpenEditing()
         }
         settingsBtn = makeToolButton(R.drawable.ic_baseline_settings_24, context.getString(R.string.settings_title)) {

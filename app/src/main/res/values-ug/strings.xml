@@ -82,7 +82,7 @@
     <string name="clipboard_empty">چاپلاش خاتىرىسى يوق\nكۆچۈرگەن مەزمۇن بۇ يەرگە چۈشىدۇ</string>
     <string name="clipboard_clear_unpinned">مىخلانمىغانلارنى تازىلاش</string>
     <string name="clipboard_cleared">تازىلاندى</string>
-    <string name="text_editing_title">تېكىست تەھرىرلەش</string>
+    <string name="text_editing_title">نۇر بەلگىسى</string>
     <string name="edit_select">تاللاش</string>
     <string name="edit_select_all">ھەممىنى</string>
     <string name="edit_cut">كېسىش</string>

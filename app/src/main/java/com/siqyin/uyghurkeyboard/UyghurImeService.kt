@@ -21,6 +21,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -262,10 +263,10 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             listener = object : TextEditingPanelView.Listener {
                 override fun onMoveLeft(select: Boolean) { moveDpad(KeyEvent.KEYCODE_DPAD_LEFT, select); feedback() }
                 override fun onMoveRight(select: Boolean) { moveDpad(KeyEvent.KEYCODE_DPAD_RIGHT, select); feedback() }
+                override fun onJumpLeft(select: Boolean) { jumpToEdge(toEnd = false, select = select); feedback() }
+                override fun onJumpRight(select: Boolean) { jumpToEdge(toEnd = true, select = select); feedback() }
                 override fun onMoveUp(select: Boolean) { moveDpad(KeyEvent.KEYCODE_DPAD_UP, select); feedback() }
                 override fun onMoveDown(select: Boolean) { moveDpad(KeyEvent.KEYCODE_DPAD_DOWN, select); feedback() }
-                override fun onMoveHome(select: Boolean) { moveDpad(KeyEvent.KEYCODE_MOVE_HOME, select); feedback() }
-                override fun onMoveEnd(select: Boolean) { moveDpad(KeyEvent.KEYCODE_MOVE_END, select); feedback() }
                 override fun onSelectAll() {
                     currentInputConnection?.performContextMenuAction(android.R.id.selectAll)
                     feedback()
@@ -728,6 +729,46 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         val meta = if (select) KeyEvent.META_SHIFT_ON else 0
         conn.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
         conn.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, keyCode, 0, meta))
+    }
+
+    private fun jumpToEdge(toEnd: Boolean, select: Boolean) {
+        val conn = currentInputConnection ?: return
+        val extracted = runCatching { conn.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()
+        val rawText = extracted?.text?.toString()
+        if (extracted != null && rawText != null) {
+            val len = rawText.length
+            val selStart = extracted.selectionStart.coerceIn(0, len)
+            val selEnd = extracted.selectionEnd.coerceIn(0, len)
+            val cur = if (toEnd) selEnd else selStart
+
+            val target = if (!toEnd) {
+                if (cur <= 0) {
+                    0
+                } else {
+                    val prevNl = rawText.lastIndexOf('\n', cur - 1)
+                    val lineStart = if (prevNl < 0) 0 else prevNl + 1
+                    if (lineStart == cur) 0 else lineStart
+                }
+            } else {
+                if (cur >= len) {
+                    len
+                } else {
+                    val nextNl = rawText.indexOf('\n', cur)
+                    val lineEnd = if (nextNl < 0) len else nextNl
+                    if (lineEnd == cur) len else lineEnd
+                }
+            }
+
+            if (select) {
+                val anchor = if (toEnd) selStart else selEnd
+                conn.setSelection(anchor, target)
+            } else {
+                conn.setSelection(target, target)
+            }
+            return
+        }
+        val keyCode = if (toEnd) KeyEvent.KEYCODE_MOVE_END else KeyEvent.KEYCODE_MOVE_HOME
+        moveDpad(keyCode, select)
     }
 
     private fun setupClipboardListener() {
