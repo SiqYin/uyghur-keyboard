@@ -52,18 +52,40 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret is missing!" >&2
+            exit 1
+          fi
+          KS_PATH="$RUNNER_TEMP/anar-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+          echo "KEYSTORE_FILE=$KS_PATH" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK signature
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK"
 
       - name: Rename APK for release
         if: startsWith(github.ref, 'refs/tags/')
-        run: cp app/build/outputs/apk/debug/app-debug.apk "AnarKeyboard-${GITHUB_REF_NAME#v}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "AnarKeyboard-${GITHUB_REF_NAME#v}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: uyghur-keyboard-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: uyghur-keyboard-release
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - name: Publish release
@@ -73,12 +95,10 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 2.0.1
+            Anar Keyboard 2.0.2
 
-            - Fixed v2.0.0 build errors (non-transitive AppCompat color attrs, Android SDK TransitionManager, and SettingsActivity Kotlin syntax) so v2.0.x builds & releases cleanly
-            - Added GitHub Releases update detection (API + 302 redirect fallback), in-app update dialog with per-version "Not Now" suppression, Android system update notifications (with Android 13+ permission rationale), and background 6-hour periodic check
-            - Added Updates section in Settings with Auto-Check toggle and manual "Check for Updates Now" button across all 5 locales (EN / zh-CN / zh-TW / UG / JA)
-            - Includes full 2.0.0 Material You overhaul: redesigned keyboard, 44dp toolbar, UEY hamza (ئ) & ULY apostrophe (') fixes, aligned bottom row, 10-category emoji picker (1,906 emojis), clipboard manager, text editing panel, smart space fix, and M3 Settings
+            - Permanent release signing keystore: switched CI releases from ephemeral debug signing to a fixed PKCS12 release signing key (`assembleRelease` + `apksigner verify`), so all future updates install cleanly in-place with zero package-conflict errors (note: if upgrading from an old debug-signed `1.0.x` or `2.0.1` APK, uninstall it once before installing `2.0.2`)
+            - Includes full 2.0.0–2.0.1 overhaul: Material You keyboard & M3 Settings, UEY independent hamza (ئ) & ULY apostrophe (') fixes, aligned bottom row, 10-category emoji picker (1,906 emojis), clipboard & text editing panels, smart space fix, and GitHub Releases update checker/dialog/notifications
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false

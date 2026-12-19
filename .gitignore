@@ -9,3 +9,6 @@ captures/
 *.hprof
 dist/
 artifact.zip
+*.jks
+*.keystore
+anar-signing-backup.txt
