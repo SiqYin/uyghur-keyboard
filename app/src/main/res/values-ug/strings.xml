@@ -50,7 +50,7 @@
     <string name="settings_auto_correct">ئىملا تۈزىتىش</string>
     <string name="settings_auto_correct_desc">توغرا ماس كېلىدىغان سۆز بولمىغاندا ئىملا تۈزىتىش كۆرسىتىدۇ</string>
     <string name="settings_next_word_prediction">كېيىنكى سۆز مۆلچەرى</string>
-    <string name="settings_next_word_prediction_desc">KenLM تىل مودېلى ئارقىلىق كېيىنكى سۆزنى مۆلچەرلەيدۇ</string>
+    <string name="settings_next_word_prediction_desc">ئىچكى 77 مىڭ سۆز بىرىكمىسى قائىدىسى ۋە ئىختىيارىي KenLM مودېلى ئارقىلىق مۆلچەرلەيدۇ</string>
     <string name="settings_remember_words">كىرگۈزۈش ئەسلىمىسى</string>
     <string name="settings_remember_words_desc">كۆپ ئىشلەتكەن سۆزلەرنى ئۆگىنىپ تەرتىپنى ئەلالاشتۇرىدۇ</string>
 
@@ -122,4 +122,31 @@
     <string name="gesture_deleted_before_cursor">نۇر بەلگە ئالدى تازىلاندى · تۆۋەنگە سىيرىپ ئەسلىگە كەلتۈرۈڭ</string>
     <string name="gesture_undo_restored">ئۆچۈرۈلگەن مەزمۇن ئەسلىگە كەلتۈرۈلدى</string>
     <string name="gesture_undo_empty">ئەسلىگە كەلتۈرىدىغان مەزمۇن يوق</string>
+
+    <string name="settings_section_model">تورسىز تىل مودېلى (ئىختىيارىي)</string>
+    <string name="model_kenlm_title">KenLM كېيىنكى سۆز مودېلى</string>
+    <string name="model_kenlm_desc">كىرگۈزگۈچتە 231,700 سۆز ۋە 77,000 سۆز بىرىكمىسى قائىدىسى تەييار. تەخمىنەن 220 MB كېلىدىغان بۇ مودېلنى چۈشۈرسىڭىز كېيىنكى سۆز مۆلچەرى تېخىمۇ كۈچىيىدۇ.</string>
+    <string name="model_status_downloaded">بۇ مودېل چۈشۈرۈلگەن</string>
+    <string name="model_status_not_downloaded">چۈشۈرۈلمىگەن</string>
+    <string name="model_status_downloading">چۈشۈرۈلۈۋاتىدۇ…</string>
+    <string name="model_status_verifying">تەكشۈرۈلۈۋاتىدۇ…</string>
+    <string name="model_status_importing">كىرگۈزۈلۈۋاتىدۇ…</string>
+    <string name="model_status_error">مەغلۇب بولدى</string>
+    <string name="model_installed_detail">تەييار (%1$s) · كېيىنكى سۆز مۆلچەرىگە ئۇلانغان</string>
+    <string name="model_action_download">چۈشۈرۈش (~220 MB)</string>
+    <string name="model_action_resume">داۋاملاشتۇرۇش</string>
+    <string name="model_action_retry">قايتا سىناش</string>
+    <string name="model_action_cancel">بىكار قىلىش</string>
+    <string name="model_action_import">يەرلىكتىن كىرگۈزۈش</string>
+    <string name="model_action_delete">مودېلنى ئۆچۈرۈش</string>
+    <string name="model_progress_verifying">ھۆججەت تەكشۈرۈلۈپ ئاپتوماتىك قاچىلىنىۋاتىدۇ…</string>
+    <string name="model_progress_importing">مودېل كىرگۈزۈلۈپ قوزغىتىلىۋاتىدۇ…</string>
+    <string name="model_error_no_space">ساقلاش بوشلۇقى يېتەرلىك ئەمەس، كەم دېگەندە 300 MB بوشىتىپ قايتا سىناڭ.</string>
+    <string name="model_error_network">چۈشۈرۈش مەغلۇب بولدى، تورنى تەكشۈرۈڭ ياكى .bin ھۆججىتىنى يەرلىكتىن كىرگۈزۈڭ.</string>
+    <string name="model_error_verify">ھۆججەت تەكشۈرۈشتىن ئۆتمىدى (SHA-256 ماس كەلمىدى)، قايتا چۈشۈرۈڭ.</string>
+    <string name="model_error_invalid_file">تاللانغان ھۆججەت ئىناۋەتلىك KenLM مودېلى (.bin) ئەمەس.</string>
+    <string name="model_delete_confirm_title">KenLM مودېلىنى ئۆچۈرەمسىز؟</string>
+    <string name="model_delete_confirm_msg">تەخمىنەن 220 MB بوشلۇق بوشىتىدۇ. ئىچكى 231,700 سۆز ۋە 77,000 قائىدە نورمال ئىشلەيدۇ، كېيىن قايتا چۈشۈرگىلى بولىدۇ.</string>
+    <string name="model_delete_done">KenLM مودېلى ئۆچۈرۈلدى</string>
+    <string name="model_install_done">KenLM مودېلى ئاپتوماتىك قاچىلىنىپ قوزغىتىلدى</string>
 </resources>

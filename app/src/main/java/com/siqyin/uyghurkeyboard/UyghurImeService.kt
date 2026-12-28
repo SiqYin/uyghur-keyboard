@@ -351,6 +351,9 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         applyThemeAndPrefs()
         refreshRows()
         logic.refreshAutoCap()
+        if (!KenLmScorer.isReady()) {
+            KenLmScorer.reloadIfAvailable(this)
+        }
         syncToolbar()
         maybeCheckUpdateInBackground()
     }

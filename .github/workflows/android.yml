@@ -38,15 +38,6 @@ jobs:
       - name: Fetch KenLM sources
         run: git clone --depth 1 https://github.com/kpu/kenlm app/src/main/cpp/kenlm
 
-      - name: Download KenLM model (q8 trie, ~231 MB)
-        if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
-        run: |
-          mkdir -p app/src/main/assets/model
-          curl -L --retry 5 --retry-delay 5 \
-            -o app/src/main/assets/model/char_trie_q8.bin \
-            "https://huggingface.co/Rekipjan/Uyghur-Char-KenLM-Input-Method/resolve/main/char_trie_q8.bin"
-          ls -la app/src/main/assets/model/
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -95,17 +86,17 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 2.1.1 — Ultra-Smooth Performance & Backspace Swipe Gestures
+            Anar Keyboard 2.2.0 — Ultra-Slim APK & On-Demand KenLM Model Manager
 
             > “Anar” (阿那礼 / ئانار / アナール) means pomegranate — symbolizing that China’s 56 ethnic groups are held tightly together like pomegranate seeds.
 
-            - **Eliminated 1–2s UI Freezes**: Moved **KenLM** next-word prediction off the main UI thread onto a dedicated background executor with generation cancellation and a 64-entry LRU cache. Anar Dictionary phrase predictions appear instantly (<1ms), and KenLM blends in asynchronously without ever stalling typing, candidate selection, or Backspace.
-            - **100x+ Faster Dictionary Lookup**: Added pre-sorted 2-character exact and normalized prefix indexes (`byPrefix2` / `byNormPrefix2`) over all 231,700 words, zero-copy `ConcurrentHashMap` user dictionary, early-stop caps, and removed synchronous per-candidate JNI scoring during keystrokes.
-            - **Instant Key Release & Accelerating Delete**: Cached keyboard key layout across draws with zero per-frame `RectF` allocations, short-circuited redundant `TransitionManager` panel transitions, switched idle Backspace to fast direct `deleteSurroundingText`, fixed the redundant post-repeat `ACTION_UP` delete tap that kept the pressed highlight stuck, and tuned smooth accelerating repeat deletion (300ms → 50ms → 32ms).
-            - **New Backspace Swipe Gestures**:
-              - **Swipe UP on Delete**: Clear all text before the cursor.
-              - **Swipe DOWN on Delete**: Undo and restore the previous deletion (supports swipe-up clear, swipe-left word delete, selection delete, and batched Backspace deletions — up to 20 undo steps).
-            - Signed with the same permanent PKCS12 release keystore as `2.0.2`/`2.0.3`/`2.1.0` — installs directly as an in-place update without uninstalling.
+            - **Ultra-Slim Default APK (~96% Smaller)**: Removed the bundled 231 MB `char_trie_q8.bin` from the default APK and enabled R8 code shrinking + resource shrinking (with JNI keep rules). Keeps 100% of keyboard features, 231,700 words, 77,000 phrase rules, all 12 UKIJ fonts, and the native KenLM engine.
+            - **Seamless Legacy Upgrade Detection**: Existing users upgrading from `< v2.2.0` automatically retain and detect their previously installed `filesDir/kenlm/char_trie_q8.bin` model — Settings displays **“Model Downloaded” / “该模型已下载”** immediately and activates it with zero re-download.
+            - **Optional In-App Model Manager**:
+              - Download `char_trie_q8.bin` (~220 MB) manually inside Settings with multi-source auto-fallback (`hf-mirror.com` → `huggingface.co`), HTTP 301/302/303/307/308 redirect handling, HTTP Range resume support, free-space check, SHA-256 verification, atomic install, and instant hot-load.
+              - Local `.bin` file import via system file picker (SAF) for offline installation.
+              - One-tap thread-safe model deletion to reclaim ~220 MB anytime.
+            - Signed with the same permanent PKCS12 release keystore as `2.0.2`–`2.1.1` — installs directly as an in-place update without uninstalling.
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false

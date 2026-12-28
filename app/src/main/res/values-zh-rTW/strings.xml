@@ -50,7 +50,7 @@
     <string name="settings_auto_correct">拼寫容錯與自動糾錯</string>
     <string name="settings_auto_correct_desc">無精確前綴匹配時提供編輯距離糾錯與省略 ئ 容錯候選</string>
     <string name="settings_next_word_prediction">下一詞語言模型預測</string>
-    <string name="settings_next_word_prediction_desc">空閒時基於 KenLM 上下文模型預測後續詞</string>
+    <string name="settings_next_word_prediction_desc">優先使用內建 7.7 萬片語規則，下載可選 KenLM 模型後可進一步增強聯想</string>
     <string name="settings_remember_words">輸入記憶（自造詞學習）</string>
     <string name="settings_remember_words_desc">記住常用輸入詞彙並提升排序權重</string>
 
@@ -122,4 +122,31 @@
     <string name="gesture_deleted_before_cursor">已清空游標前內容 · 下滑還原</string>
     <string name="gesture_undo_restored">已還原刪除內容</string>
     <string name="gesture_undo_empty">暫無可還原的刪除</string>
+
+    <string name="settings_section_model">離線語言模型（可選）</string>
+    <string name="model_kenlm_title">KenLM 增強聯想模型</string>
+    <string name="model_kenlm_desc">輸入法預設已內建 23.1 萬詞庫與 7.7 萬條片語聯想規則。按需下載此約 220 MB 統計語言模型，可在片語表未命中時提供額外下一詞補全。</string>
+    <string name="model_status_downloaded">該模型已下載</string>
+    <string name="model_status_not_downloaded">未下載</string>
+    <string name="model_status_downloading">下載中…</string>
+    <string name="model_status_verifying">校驗安裝中…</string>
+    <string name="model_status_importing">匯入載入中…</string>
+    <string name="model_status_error">下載失敗</string>
+    <string name="model_installed_detail">已就緒（%1$s）· 已自動接入下一詞預測</string>
+    <string name="model_action_download">下載模型（約 220 MB）</string>
+    <string name="model_action_resume">繼續下載</string>
+    <string name="model_action_retry">重新下載</string>
+    <string name="model_action_cancel">取消下載</string>
+    <string name="model_action_import">本機匯入</string>
+    <string name="model_action_delete">刪除模型（釋放空間）</string>
+    <string name="model_progress_verifying">正在校驗檔案完整性並自動安裝…</string>
+    <string name="model_progress_importing">正在匯入並自動載入模型…</string>
+    <string name="model_error_no_space">儲存空間不足，請至少預留 300 MB 可用空間後重試。</string>
+    <string name="model_error_network">下載失敗，請檢查網路後重試，或點擊「本機匯入」選擇 .bin 模型檔。</string>
+    <string name="model_error_verify">檔案校驗失敗（SHA-256 不相符），請重新下載。</string>
+    <string name="model_error_invalid_file">所選檔案不是有效的 KenLM 模型（.bin）。</string>
+    <string name="model_delete_confirm_title">刪除 KenLM 模型？</string>
+    <string name="model_delete_confirm_msg">將釋放約 220 MB 空間。內建 23.1 萬詞典與 7.7 萬片語聯想完全不受影響，之後隨時可重新下載。</string>
+    <string name="model_delete_done">已刪除 KenLM 模型並釋放空間</string>
+    <string name="model_install_done">KenLM 模型已自動安裝並生效</string>
 </resources>

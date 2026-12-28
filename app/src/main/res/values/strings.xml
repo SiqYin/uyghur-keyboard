@@ -50,7 +50,7 @@
     <string name="settings_auto_correct">Spelling Correction</string>
     <string name="settings_auto_correct_desc">Suggest spelling &amp; hamza tolerance corrections when no exact prefix matches</string>
     <string name="settings_next_word_prediction">Next-Word Prediction</string>
-    <string name="settings_next_word_prediction_desc">KenLM neural n-gram predictions for the following word</string>
+    <string name="settings_next_word_prediction_desc">Uses built-in 77k phrase rules plus the optional KenLM model for next-word prediction</string>
     <string name="settings_remember_words">Input Memory</string>
     <string name="settings_remember_words_desc">Learn words you type to improve ranking</string>
 
@@ -123,4 +123,31 @@
     <string name="gesture_deleted_before_cursor">Cleared before cursor · Swipe ↓ to undo</string>
     <string name="gesture_undo_restored">Deletion undone</string>
     <string name="gesture_undo_empty">Nothing to undo</string>
+
+    <string name="settings_section_model">Offline Language Model (Optional)</string>
+    <string name="model_kenlm_title">KenLM Next-Word Model</string>
+    <string name="model_kenlm_desc">The keyboard already bundles 231,700 words and 77,000 phrase rules offline. Download this optional ~220 MB statistical model to enhance context predictions.</string>
+    <string name="model_status_downloaded">Model Downloaded</string>
+    <string name="model_status_not_downloaded">Not Downloaded</string>
+    <string name="model_status_downloading">Downloading…</string>
+    <string name="model_status_verifying">Verifying…</string>
+    <string name="model_status_importing">Importing…</string>
+    <string name="model_status_error">Failed</string>
+    <string name="model_installed_detail">Ready (%1$s) · Active for next-word prediction</string>
+    <string name="model_action_download">Download (~220 MB)</string>
+    <string name="model_action_resume">Resume Download</string>
+    <string name="model_action_retry">Retry Download</string>
+    <string name="model_action_cancel">Cancel</string>
+    <string name="model_action_import">Import Local</string>
+    <string name="model_action_delete">Delete Model (Free Space)</string>
+    <string name="model_progress_verifying">Verifying integrity &amp; installing automatically…</string>
+    <string name="model_progress_importing">Importing &amp; loading model automatically…</string>
+    <string name="model_error_no_space">Not enough storage space. Please free at least 300 MB and try again.</string>
+    <string name="model_error_network">Download failed. Check your network and retry, or import the .bin file locally.</string>
+    <string name="model_error_verify">File verification failed (SHA-256 mismatch). Please download again.</string>
+    <string name="model_error_invalid_file">Selected file is not a valid KenLM model (.bin).</string>
+    <string name="model_delete_confirm_title">Delete KenLM Model?</string>
+    <string name="model_delete_confirm_msg">Frees ~220 MB of storage. Built-in 231,700 words and 77,000 phrase rules remain fully usable, and you can re-download anytime.</string>
+    <string name="model_delete_done">KenLM model removed</string>
+    <string name="model_install_done">KenLM model installed and active</string>
 </resources>

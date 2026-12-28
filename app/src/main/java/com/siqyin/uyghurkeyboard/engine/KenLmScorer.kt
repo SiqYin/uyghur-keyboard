@@ -4,26 +4,32 @@ import android.content.Context
 import java.io.File
 import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * JNI bridge to the bundled KenLM language model
+ * JNI bridge to the optional KenLM language model
  * (Rekipjan/Uyghur-Char-KenLM-Input-Method, MIT).
  *
- * The quantized trie model `char_trie_q8.bin` (~231 MB) is shipped under
- * `assets/model/char_trie_q8.bin` (stored uncompressed), copied once into
- * `filesDir/kenlm/` on first launch and memory-mapped by the native library.
- *
- * If the native library or the model asset is unavailable (e.g. a build without
- * the model), [isReady] stays false and callers fall back to frequency ranking.
+ * Starting with v2.2.0, `char_trie_q8.bin` (~220.3 MiB / 231 MB) is no longer bundled inside
+ * the default APK. Users can download or locally import it from Settings, and users upgrading
+ * from pre-2.2.0 versions automatically keep and reuse their existing copy in `filesDir/kenlm/`
+ * (or any bundled asset if present).
  */
 object KenLmScorer {
+
+    const val MODEL_FILENAME = "char_trie_q8.bin"
+    const val MODEL_PART_FILENAME = "char_trie_q8.bin.part"
+    const val EXPECTED_MODEL_SIZE = 231_012_850L
+    const val EXPECTED_MODEL_SHA256 = "5e41e17febee1c90ccb3b548f1bdf02b6b4247edd7e99e4d290ef3e8c7a0593e"
+    const val MIN_VALID_MODEL_SIZE = 1_000_000L
 
     private const val MAX_SCORE_CACHE = 4096
     private const val MAX_PREDICT_CACHE = 64
 
     @Volatile
     private var ready = false
-    private var attempted = false
+    private val loading = AtomicBoolean(false)
+    private val nativeLibLoaded = AtomicBoolean(false)
 
     private val scoreCache = ConcurrentHashMap<String, Float>()
     private val predictCache = object : LinkedHashMap<String, List<String>>(MAX_PREDICT_CACHE, 0.75f, true) {
@@ -36,26 +42,115 @@ object KenLmScorer {
     private external fun nativePredict(context: String, candidates: String): FloatArray
     private external fun nativeRelease()
 
-    fun loadAsync(context: Context) {
-        if (attempted) return
-        attempted = true
+    fun modelDir(context: Context): File = File(context.applicationContext.filesDir, "kenlm")
+
+    fun modelFile(context: Context): File = File(modelDir(context), MODEL_FILENAME)
+
+    fun partFile(context: Context): File = File(modelDir(context), MODEL_PART_FILENAME)
+
+    fun hasBundledAsset(context: Context): Boolean = runCatching {
+        context.applicationContext.assets.open("model/$MODEL_FILENAME").use { true }
+    }.getOrDefault(false)
+
+    /** Returns true when a valid model file exists in internal storage or inside APK assets. */
+    fun isModelInstalled(context: Context): Boolean {
+        val f = modelFile(context)
+        if (f.exists() && f.length() >= MIN_VALID_MODEL_SIZE) return true
+        return hasBundledAsset(context)
+    }
+
+    fun installedModelSizeBytes(context: Context): Long {
+        val f = modelFile(context)
+        return if (f.exists() && f.length() >= MIN_VALID_MODEL_SIZE) f.length() else 0L
+    }
+
+    private fun ensureNativeLibraryLoaded(): Boolean {
+        if (nativeLibLoaded.get()) return true
+        return try {
+            System.loadLibrary("uykenlmjni")
+            nativeLibLoaded.set(true)
+            true
+        } catch (_: Throwable) {
+            nativeLibLoaded.set(false)
+            false
+        }
+    }
+
+    private fun extractBundledIfPresent(appContext: Context, dst: File): Boolean {
+        if (dst.exists() && dst.length() >= MIN_VALID_MODEL_SIZE) return true
+        return try {
+            val dir = dst.parentFile ?: modelDir(appContext)
+            if (!dir.exists()) dir.mkdirs()
+            val tmp = File(dir, "$MODEL_FILENAME.asset_tmp")
+            appContext.assets.open("model/$MODEL_FILENAME").use { input ->
+                tmp.outputStream().use { out -> input.copyTo(out, 1 shl 20) }
+            }
+            if (dst.exists()) dst.delete()
+            if (!tmp.renameTo(dst)) {
+                tmp.copyTo(dst, overwrite = true)
+                tmp.delete()
+            }
+            dst.exists() && dst.length() >= MIN_VALID_MODEL_SIZE
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun loadAsync(context: Context, onComplete: ((Boolean) -> Unit)? = null) {
+        if (ready) {
+            onComplete?.invoke(true)
+            return
+        }
+        if (!loading.compareAndSet(false, true)) return
         val appContext = context.applicationContext
         Thread {
+            var loaded = false
             try {
-                System.loadLibrary("uykenlmjni")
-                val dir = File(appContext.filesDir, "kenlm")
-                if (!dir.exists()) dir.mkdirs()
-                val dst = File(dir, "char_trie_q8.bin")
-                if (!dst.exists() || dst.length() < 1_000_000L) {
-                    appContext.assets.open("model/char_trie_q8.bin").use { input ->
-                        dst.outputStream().use { out -> input.copyTo(out, 1 shl 20) }
-                    }
-                }
-                ready = nativeInit(dst.absolutePath)
-            } catch (t: Throwable) {
-                ready = false
+                loaded = loadInternal(appContext)
+            } finally {
+                loading.set(false)
+                onComplete?.invoke(loaded)
             }
         }.apply { isDaemon = true }.start()
+    }
+
+    fun reloadIfAvailable(context: Context, onComplete: ((Boolean) -> Unit)? = null) {
+        loadAsync(context, onComplete)
+    }
+
+    fun loadBlocking(context: Context): Boolean {
+        if (ready) return true
+        val appContext = context.applicationContext
+        if (!loading.compareAndSet(false, true)) {
+            return ready
+        }
+        return try {
+            loadInternal(appContext)
+        } finally {
+            loading.set(false)
+        }
+    }
+
+    private fun loadInternal(appContext: Context): Boolean {
+        if (ready) return true
+        val dst = modelFile(appContext)
+        if (!dst.exists() || dst.length() < MIN_VALID_MODEL_SIZE) {
+            if (!extractBundledIfPresent(appContext, dst)) {
+                ready = false
+                return false
+            }
+        }
+        if (!ensureNativeLibraryLoaded()) {
+            ready = false
+            return false
+        }
+        return try {
+            ready = nativeInit(dst.absolutePath)
+            ready
+        } catch (_: Throwable) {
+            ready = false
+            false
+        }
     }
 
     fun isReady(): Boolean = ready
@@ -131,17 +226,25 @@ object KenLmScorer {
             .sortedByDescending { it.second }
     }
 
-    @Suppress("unused")
     fun release() {
-        if (ready) {
+        ready = false
+        if (nativeLibLoaded.get()) {
             try {
                 nativeRelease()
             } catch (_: Throwable) {
                 // ignore
             }
         }
-        ready = false
         scoreCache.clear()
         synchronized(predictCache) { predictCache.clear() }
+    }
+
+    fun unloadAndDelete(context: Context): Boolean {
+        release()
+        val dst = modelFile(context)
+        val part = partFile(context)
+        if (part.exists()) runCatching { part.delete() }
+        if (dst.exists()) runCatching { dst.delete() }
+        return !dst.exists()
     }
 }

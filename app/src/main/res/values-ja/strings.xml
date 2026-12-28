@@ -50,7 +50,7 @@
     <string name="settings_auto_correct">スペル自動補正</string>
     <string name="settings_auto_correct_desc">前方一致がない場合に編集距離と ئ 省略許容候補を提案します</string>
     <string name="settings_next_word_prediction">次単語予測</string>
-    <string name="settings_next_word_prediction_desc">KenLM 言語モデルによる次の単語の予測候補を表示します</string>
+    <string name="settings_next_word_prediction_desc">内蔵の7.7万フレーズ規則と任意の KenLM モデルで次の単語を予測します</string>
     <string name="settings_remember_words">入力学習</string>
     <string name="settings_remember_words_desc">入力した単語を記憶して候補順位を最適化します</string>
 
@@ -122,4 +122,31 @@
     <string name="gesture_deleted_before_cursor">カーソル前を削除・下スワイプで元に戻す</string>
     <string name="gesture_undo_restored">削除を元に戻しました</string>
     <string name="gesture_undo_empty">元に戻す履歴がありません</string>
+
+    <string name="settings_section_model">オフライン言語モデル（任意）</string>
+    <string name="model_kenlm_title">KenLM 次単語予測モデル</string>
+    <string name="model_kenlm_desc">キーボードには231,700語と77,000のフレーズ規則がすでに収録されています。約220 MBの本モデルを追加すると、フレーズ未登録時の次単語予測を強化できます。</string>
+    <string name="model_status_downloaded">モデルダウンロード済み</string>
+    <string name="model_status_not_downloaded">未ダウンロード</string>
+    <string name="model_status_downloading">ダウンロード中…</string>
+    <string name="model_status_verifying">検証・インストール中…</string>
+    <string name="model_status_importing">インポート中…</string>
+    <string name="model_status_error">失敗</string>
+    <string name="model_installed_detail">準備完了（%1$s）・次単語予測に自動連携中</string>
+    <string name="model_action_download">ダウンロード（約220 MB）</string>
+    <string name="model_action_resume">ダウンロード再開</string>
+    <string name="model_action_retry">再試行</string>
+    <string name="model_action_cancel">キャンセル</string>
+    <string name="model_action_import">ローカル読込</string>
+    <string name="model_action_delete">モデルを削除（容量解放）</string>
+    <string name="model_progress_verifying">整合性を検証して自動インストール中…</string>
+    <string name="model_progress_importing">モデルを読み込み中…</string>
+    <string name="model_error_no_space">空き容量が不足しています。300 MB以上確保してから再試行してください。</string>
+    <string name="model_error_network">ダウンロードに失敗しました。通信状況を確認するか、ローカルから .bin を読み込んでください。</string>
+    <string name="model_error_verify">ファイル検証に失敗しました（SHA-256不一致）。再度ダウンロードしてください。</string>
+    <string name="model_error_invalid_file">選択されたファイルは有効な KenLM モデル（.bin）ではありません。</string>
+    <string name="model_delete_confirm_title">KenLM モデルを削除しますか？</string>
+    <string name="model_delete_confirm_msg">約220 MBの容量を解放します。内蔵の231,700語と77,000のフレーズ規則はそのまま利用でき、いつでも再ダウンロードできます。</string>
+    <string name="model_delete_done">KenLM モデルを削除しました</string>
+    <string name="model_install_done">KenLM モデルが自動インストールされました</string>
 </resources>

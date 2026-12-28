@@ -25,6 +25,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.R as AppCompatR
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -42,8 +43,10 @@ import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.Snackbar
 import com.siqyin.uyghurkeyboard.R
+import com.siqyin.uyghurkeyboard.engine.KenLmModelManager
 import com.siqyin.uyghurkeyboard.ui.AnarColorTokens
 import com.siqyin.uyghurkeyboard.ui.AppTheme
 import com.siqyin.uyghurkeyboard.ui.ContinuousSegmentSlider
@@ -53,6 +56,7 @@ import com.siqyin.uyghurkeyboard.ui.PillSegmentedToggle
 import com.siqyin.uyghurkeyboard.ui.attachSpringPressEffect
 import com.siqyin.uyghurkeyboard.update.UpdateChecker
 import com.siqyin.uyghurkeyboard.update.UpdateNotifier
+import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -78,6 +82,28 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var heightSlider: ContinuousSegmentSlider
     private lateinit var fontNameView: TextView
     private lateinit var fontPreviewView: TextView
+
+    // Optional KenLM model management card views
+    private lateinit var modelStatusBadge: TextView
+    private lateinit var modelDetailView: TextView
+    private lateinit var modelProgressBox: LinearLayout
+    private lateinit var modelProgressBar: LinearProgressIndicator
+    private lateinit var modelProgressText: TextView
+    private lateinit var btnModelPrimary: MaterialButton
+    private lateinit var btnModelSecondary: MaterialButton
+    private var lastModelState: KenLmModelManager.State? = null
+    private val modelStateListener: (KenLmModelManager.State) -> Unit = { state ->
+        if (!isFinishing && !isDestroyed) {
+            renderModelState(state)
+        }
+    }
+    private val importModelLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            KenLmModelManager.importLocalModel(this, uri)
+        }
+    }
 
     private val switchSyncCallbacks = mutableListOf<() -> Unit>()
     private var suppressSwitchCallbacks = false
@@ -110,7 +136,14 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        KenLmModelManager.addListener(modelStateListener)
+        KenLmModelManager.refreshState(this)
         checkAppUpdateOnOpen()
+    }
+
+    override fun onStop() {
+        KenLmModelManager.removeListener(modelStateListener)
+        super.onStop()
     }
 
     override fun onResume() {
@@ -189,6 +222,10 @@ class SettingsActivity : AppCompatActivity() {
         // Section: Input & Smart Assist
         mainContainer.addView(makeSectionHeader(R.string.settings_section_input))
         mainContainer.addView(buildInputCard())
+
+        // Section: Optional Offline Language Model (KenLM)
+        mainContainer.addView(makeSectionHeader(R.string.settings_section_model))
+        mainContainer.addView(buildModelCard())
 
         // Section: Haptics & Audio
         mainContainer.addView(makeSectionHeader(R.string.settings_section_feedback))
@@ -700,6 +737,308 @@ class SettingsActivity : AppCompatActivity() {
         )
         return card
     }
+
+    private fun buildModelCard(): MaterialCardView {
+        val (card, body) = makeCard()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val titleView = TextView(this).apply {
+            text = getString(R.string.model_kenlm_title)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(AnarColorTokens.resolveOnSurface(context))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+        }
+        topRow.addView(titleView)
+
+        modelStatusBadge = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        }
+        topRow.addView(modelStatusBadge)
+        col.addView(topRow)
+
+        val descView = TextView(this).apply {
+            text = getString(R.string.model_kenlm_desc)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.8f)
+            setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+            setPadding(0, dp(6), 0, 0)
+        }
+        col.addView(descView)
+
+        modelDetailView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextColor(AnarColorTokens.resolveSecondary(context))
+            setPadding(0, dp(6), 0, 0)
+            visibility = View.GONE
+        }
+        col.addView(modelDetailView)
+
+        modelProgressBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, 0)
+            visibility = View.GONE
+        }
+        modelProgressBar = LinearProgressIndicator(this).apply {
+            max = 1000
+            trackCornerRadius = dp(999)
+            trackThickness = dp(6)
+        }
+        modelProgressBox.addView(
+            modelProgressBar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        modelProgressText = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+            setPadding(0, dp(5), 0, 0)
+        }
+        modelProgressBox.addView(modelProgressText)
+        col.addView(modelProgressBox)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(12), 0, 0)
+        }
+
+        btnModelPrimary = MaterialButton(this).apply {
+            isAllCaps = false
+            cornerRadius = dp(999)
+            attachSpringPressEffect()
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.35f).apply {
+                marginEnd = dp(8)
+            }
+        }
+        btnRow.addView(btnModelPrimary)
+
+        btnModelSecondary = MaterialButton(
+            this,
+            null,
+            MaterialR.attr.materialButtonOutlinedStyle
+        ).apply {
+            isAllCaps = false
+            cornerRadius = dp(999)
+            attachSpringPressEffect()
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        btnRow.addView(btnModelSecondary)
+        col.addView(btnRow)
+
+        body.addView(col)
+        renderModelState(KenLmModelManager.State.NotInstalled())
+        return card
+    }
+
+    private fun renderModelState(state: KenLmModelManager.State) {
+        if (!::modelStatusBadge.isInitialized) return
+        val prev = lastModelState
+        lastModelState = state
+
+        val errorColor = MaterialColors.getColor(
+            this,
+            AppCompatR.attr.colorError,
+            AnarColorTokens.resolvePrimary(this)
+        )
+        val errorCont = MaterialColors.getColor(
+            this,
+            MaterialR.attr.colorErrorContainer,
+            AnarColorTokens.resolveSurfaceContainerHigh(this)
+        )
+        val onErrorCont = MaterialColors.getColor(
+            this,
+            MaterialR.attr.colorOnErrorContainer,
+            AnarColorTokens.resolveOnSurface(this)
+        )
+        val tertiaryCont = MaterialColors.getColor(
+            this,
+            MaterialR.attr.colorTertiaryContainer,
+            AnarColorTokens.resolvePrimaryContainer(this)
+        )
+        val onTertiaryCont = MaterialColors.getColor(
+            this,
+            MaterialR.attr.colorOnTertiaryContainer,
+            AnarColorTokens.resolveOnPrimaryContainer(this)
+        )
+
+        val defaultStroke = ColorStateList.valueOf(
+            ColorUtils.setAlphaComponent(AnarColorTokens.resolveOutlineVariant(this), 160)
+        )
+
+        when (state) {
+            is KenLmModelManager.State.Installed -> {
+                modelStatusBadge.text = getString(R.string.model_status_downloaded)
+                modelStatusBadge.setTextColor(AnarColorTokens.resolveOnPrimaryContainer(this))
+                modelStatusBadge.background = pillBg(AnarColorTokens.resolvePrimaryContainer(this))
+
+                modelDetailView.visibility = View.VISIBLE
+                modelDetailView.setTextColor(AnarColorTokens.resolveSecondary(this))
+                modelDetailView.text = getString(R.string.model_installed_detail, formatMb(state.sizeBytes))
+
+                modelProgressBox.visibility = View.GONE
+
+                btnModelPrimary.visibility = View.GONE
+                btnModelSecondary.visibility = View.VISIBLE
+                btnModelSecondary.text = getString(R.string.model_action_delete)
+                btnModelSecondary.setTextColor(errorColor)
+                btnModelSecondary.strokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(errorColor, 140))
+                btnModelSecondary.layoutParams = (btnModelSecondary.layoutParams as LinearLayout.LayoutParams).apply {
+                    weight = 1f
+                }
+                btnModelSecondary.setOnClickListener { confirmDeleteModel() }
+
+                if (prev is KenLmModelManager.State.Verifying || prev is KenLmModelManager.State.Importing) {
+                    Snackbar.make(rootScroll, R.string.model_install_done, Snackbar.LENGTH_SHORT).show()
+                }
+            }
+            is KenLmModelManager.State.NotInstalled -> {
+                modelStatusBadge.text = getString(R.string.model_status_not_downloaded)
+                modelStatusBadge.setTextColor(AnarColorTokens.resolveOnSurfaceVariant(this))
+                modelStatusBadge.background = pillBg(AnarColorTokens.resolveSurfaceContainerHigh(this))
+
+                if (state.resumableBytes > 0L) {
+                    modelDetailView.visibility = View.VISIBLE
+                    modelDetailView.setTextColor(AnarColorTokens.resolveOnSurfaceVariant(this))
+                    modelDetailView.text = "${formatMb(state.resumableBytes)} / ${formatMb(231_012_850L)}"
+                } else {
+                    modelDetailView.visibility = View.GONE
+                }
+
+                modelProgressBox.visibility = View.GONE
+
+                btnModelPrimary.visibility = View.VISIBLE
+                btnModelPrimary.text = getString(
+                    if (state.resumableBytes > 0L) R.string.model_action_resume else R.string.model_action_download
+                )
+                btnModelPrimary.setOnClickListener { KenLmModelManager.startDownload(this) }
+
+                btnModelSecondary.visibility = View.VISIBLE
+                btnModelSecondary.text = getString(R.string.model_action_import)
+                btnModelSecondary.setTextColor(AnarColorTokens.resolvePrimary(this))
+                btnModelSecondary.strokeColor = defaultStroke
+                btnModelSecondary.layoutParams = (btnModelSecondary.layoutParams as LinearLayout.LayoutParams).apply {
+                    weight = 0.9f
+                }
+                btnModelSecondary.setOnClickListener {
+                    runCatching { importModelLauncher.launch(arrayOf("*/*")) }
+                }
+            }
+            is KenLmModelManager.State.Downloading -> {
+                modelStatusBadge.text = getString(R.string.model_status_downloading)
+                modelStatusBadge.setTextColor(onTertiaryCont)
+                modelStatusBadge.background = pillBg(tertiaryCont)
+
+                modelDetailView.visibility = View.GONE
+                modelProgressBox.visibility = View.VISIBLE
+                val total = state.totalBytes.coerceAtLeast(1L)
+                val pct = ((state.downloadedBytes * 1000L) / total).toInt().coerceIn(0, 1000)
+                modelProgressBar.isIndeterminate = false
+                modelProgressBar.setProgressCompat(pct, true)
+                val pctInt = pct / 10
+                val speedPart = if (state.speedBytesPerSec > 0L) {
+                    " · ${formatMb(state.speedBytesPerSec)}/s"
+                } else {
+                    ""
+                }
+                modelProgressText.text =
+                    "${formatMb(state.downloadedBytes)} / ${formatMb(total)} · $pctInt%$speedPart (${state.sourceName})"
+
+                btnModelPrimary.visibility = View.VISIBLE
+                btnModelPrimary.text = getString(R.string.model_action_cancel)
+                btnModelPrimary.setOnClickListener { KenLmModelManager.cancelDownload() }
+
+                btnModelSecondary.visibility = View.GONE
+            }
+            KenLmModelManager.State.Verifying -> {
+                modelStatusBadge.text = getString(R.string.model_status_verifying)
+                modelStatusBadge.setTextColor(AnarColorTokens.resolveOnPrimaryContainer(this))
+                modelStatusBadge.background = pillBg(AnarColorTokens.resolvePrimaryContainer(this))
+
+                modelDetailView.visibility = View.GONE
+                modelProgressBox.visibility = View.VISIBLE
+                modelProgressBar.isIndeterminate = true
+                modelProgressText.text = getString(R.string.model_progress_verifying)
+
+                btnModelPrimary.visibility = View.GONE
+                btnModelSecondary.visibility = View.GONE
+            }
+            KenLmModelManager.State.Importing -> {
+                modelStatusBadge.text = getString(R.string.model_status_importing)
+                modelStatusBadge.setTextColor(AnarColorTokens.resolveOnPrimaryContainer(this))
+                modelStatusBadge.background = pillBg(AnarColorTokens.resolvePrimaryContainer(this))
+
+                modelDetailView.visibility = View.GONE
+                modelProgressBox.visibility = View.VISIBLE
+                modelProgressBar.isIndeterminate = true
+                modelProgressText.text = getString(R.string.model_progress_importing)
+
+                btnModelPrimary.visibility = View.GONE
+                btnModelSecondary.visibility = View.GONE
+            }
+            is KenLmModelManager.State.Error -> {
+                modelStatusBadge.text = getString(R.string.model_status_error)
+                modelStatusBadge.setTextColor(onErrorCont)
+                modelStatusBadge.background = pillBg(errorCont)
+
+                val errRes = when (state.reason) {
+                    KenLmModelManager.ErrorReason.NO_SPACE -> R.string.model_error_no_space
+                    KenLmModelManager.ErrorReason.NETWORK -> R.string.model_error_network
+                    KenLmModelManager.ErrorReason.VERIFY_FAILED -> R.string.model_error_verify
+                    KenLmModelManager.ErrorReason.INVALID_FILE -> R.string.model_error_invalid_file
+                }
+                modelDetailView.visibility = View.VISIBLE
+                modelDetailView.setTextColor(errorColor)
+                modelDetailView.text = getString(errRes)
+
+                modelProgressBox.visibility = View.GONE
+
+                btnModelPrimary.visibility = View.VISIBLE
+                btnModelPrimary.text = getString(
+                    if (state.resumableBytes > 0L) R.string.model_action_resume else R.string.model_action_retry
+                )
+                btnModelPrimary.setOnClickListener { KenLmModelManager.startDownload(this) }
+
+                btnModelSecondary.visibility = View.VISIBLE
+                btnModelSecondary.text = getString(R.string.model_action_import)
+                btnModelSecondary.setTextColor(AnarColorTokens.resolvePrimary(this))
+                btnModelSecondary.strokeColor = defaultStroke
+                btnModelSecondary.layoutParams = (btnModelSecondary.layoutParams as LinearLayout.LayoutParams).apply {
+                    weight = 0.9f
+                }
+                btnModelSecondary.setOnClickListener {
+                    runCatching { importModelLauncher.launch(arrayOf("*/*")) }
+                }
+            }
+        }
+    }
+
+    private fun confirmDeleteModel() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.model_delete_confirm_title)
+            .setMessage(R.string.model_delete_confirm_msg)
+            .setPositiveButton(R.string.dialog_confirm) { _, _ ->
+                KenLmModelManager.deleteModel(this)
+                Snackbar.make(rootScroll, R.string.model_delete_done, Snackbar.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun formatMb(bytes: Long): String =
+        String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
 
     private fun buildFeedbackCard(): MaterialCardView {
         val (card, body) = makeCard()
