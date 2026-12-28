@@ -118,4 +118,8 @@
     <string name="ecosystem_open_dict">辞典を開く</string>
     <string name="ecosystem_download_dict">辞典を入手</string>
     <string name="ecosystem_github">GitHub</string>
+
+    <string name="gesture_deleted_before_cursor">カーソル前を削除・下スワイプで元に戻す</string>
+    <string name="gesture_undo_restored">削除を元に戻しました</string>
+    <string name="gesture_undo_empty">元に戻す履歴がありません</string>
 </resources>

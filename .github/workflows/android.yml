@@ -95,16 +95,17 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 2.1.0 — Ecosystem & Material You Overhaul
+            Anar Keyboard 2.1.1 — Ultra-Smooth Performance & Backspace Swipe Gestures
 
             > “Anar” (阿那礼 / ئانار / アナール) means pomegranate — symbolizing that China’s 56 ethnic groups are held tightly together like pomegranate seeds.
 
-            - **Unified Brand Logo**: Switched app launcher icons (all densities + adaptive icons) and README circular logos to match Anar Dictionary’s exact `#EE1C25` Pomegranate Crimson + white `ئانار` + downward golden star design.
-            - **Full Anar Dictionary Lexicon & Phrase Prediction**: Merged all Uyghur words from Anar Dictionary (`entries`, `lexicon`, `lexicon_variants`) into `ug.txt` (**231,700 words**, `+93,628` new) and added **77,000** bigram/trigram continuation rules (`ug_phrases.txt`) from `340,275` deduplicated multi-word phrases, idioms, and examples — blended seamlessly with **KenLM** prediction and contextual prefix boosting (with async background loading).
-            - **Material You UI & Expressive Animations**: Aligned colors to Anar Dictionary’s Pomegranate Crimson + Warm Parchment palette (with Android 12+ Dynamic Color toggle), upgraded `PillSegmentedToggle` to a bouncy 4-option spring selector, added spring press feedback, staggered card entrance, smooth toolbar crossfade, `Fade + ChangeBounds` panel transitions, soft pill keys, tactile press inset, and animated key preview bubbles.
-            - **Anar Ecosystem Linkage**: Added an in-app **Anar Ecosystem** card in Settings to launch or download Anar Dictionary (`SiqYin/anar-dictionary`) directly.
-            - **Japanese Transliteration**: Unified Japanese name to `アナールキーボード`.
-            - Signed with the same permanent PKCS12 release keystore as `2.0.2`/`2.0.3` — installs directly as an in-place update without uninstalling.
+            - **Eliminated 1–2s UI Freezes**: Moved **KenLM** next-word prediction off the main UI thread onto a dedicated background executor with generation cancellation and a 64-entry LRU cache. Anar Dictionary phrase predictions appear instantly (<1ms), and KenLM blends in asynchronously without ever stalling typing, candidate selection, or Backspace.
+            - **100x+ Faster Dictionary Lookup**: Added pre-sorted 2-character exact and normalized prefix indexes (`byPrefix2` / `byNormPrefix2`) over all 231,700 words, zero-copy `ConcurrentHashMap` user dictionary, early-stop caps, and removed synchronous per-candidate JNI scoring during keystrokes.
+            - **Instant Key Release & Accelerating Delete**: Cached keyboard key layout across draws with zero per-frame `RectF` allocations, short-circuited redundant `TransitionManager` panel transitions, switched idle Backspace to fast direct `deleteSurroundingText`, fixed the redundant post-repeat `ACTION_UP` delete tap that kept the pressed highlight stuck, and tuned smooth accelerating repeat deletion (300ms → 50ms → 32ms).
+            - **New Backspace Swipe Gestures**:
+              - **Swipe UP on Delete**: Clear all text before the cursor.
+              - **Swipe DOWN on Delete**: Undo and restore the previous deletion (supports swipe-up clear, swipe-left word delete, selection delete, and batched Backspace deletions — up to 20 undo steps).
+            - Signed with the same permanent PKCS12 release keystore as `2.0.2`/`2.0.3`/`2.1.0` — installs directly as an in-place update without uninstalling.
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false

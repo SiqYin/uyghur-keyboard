@@ -67,6 +67,8 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
     private val candScroll: HorizontalScrollView
     private val candRow: LinearLayout
     private val expandBtn: ImageButton
+    private val statusBanner: TextView
+    private val statusHideRunnable = Runnable { hideStatus() }
 
     private val bottomDivider: View
 
@@ -152,8 +154,26 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
         candidateStrip.addView(candScroll, LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         candidateStrip.addView(expandBtn, LayoutParams(dp(36), dp(36)))
 
+        statusBanner = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(5), dp(14), dp(5))
+            visibility = View.GONE
+            isClickable = false
+            isFocusable = false
+        }
+
         barContainer.addView(toolsStrip, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
         barContainer.addView(candidateStrip, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+        barContainer.addView(
+            statusBanner,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
+        )
         addView(barContainer, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
 
         bottomDivider = View(context)
@@ -181,13 +201,40 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
         )
     }
 
+    fun showTransientStatus(message: String, durationMs: Long = 1800L) {
+        removeCallbacks(statusHideRunnable)
+        statusBanner.animate().cancel()
+        statusBanner.text = message
+        statusBanner.alpha = 0f
+        statusBanner.visibility = View.VISIBLE
+        statusBanner.animate()
+            .alpha(1f)
+            .setDuration(110L)
+            .setInterpolator(FastOutSlowInInterpolator())
+            .start()
+        postDelayed(statusHideRunnable, durationMs)
+    }
+
+    fun hideStatus() {
+        removeCallbacks(statusHideRunnable)
+        statusBanner.animate().cancel()
+        statusBanner.visibility = View.GONE
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(statusHideRunnable)
+        super.onDetachedFromWindow()
+    }
+
     fun showTools() {
+        hideStatus()
         expandedCandidates = false
         crossfadeStrips(showCandidates = false)
         styleViews()
     }
 
     fun showCandidates(raw: String, items: List<Candidate>, expandable: Boolean) {
+        hideStatus()
         if (items.isEmpty() && raw.isEmpty()) {
             showTools()
             return
@@ -234,6 +281,7 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
     }
 
     fun showPredictions(words: List<String>) {
+        hideStatus()
         if (words.isEmpty()) {
             showTools()
             return
@@ -341,6 +389,13 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
         preeditBadge.background = GradientDrawable().apply {
             setColor(palette.chipBackground)
             cornerRadius = dp(8).toFloat()
+        }
+
+        statusBanner.setTextColor(palette.chipActiveText)
+        statusBanner.background = GradientDrawable().apply {
+            setColor(palette.chipActiveBackground)
+            cornerRadius = dp(999).toFloat()
+            setStroke(dp(1), palette.accent)
         }
     }
 

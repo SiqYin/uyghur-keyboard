@@ -118,4 +118,8 @@
     <string name="ecosystem_open_dict">打开词典</string>
     <string name="ecosystem_download_dict">下载词典</string>
     <string name="ecosystem_github">GitHub</string>
+
+    <string name="gesture_deleted_before_cursor">已清空光标前内容 · 下滑撤销</string>
+    <string name="gesture_undo_restored">已恢复删除内容</string>
+    <string name="gesture_undo_empty">暂无可撤销的删除</string>
 </resources>

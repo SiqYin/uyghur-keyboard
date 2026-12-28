@@ -10,6 +10,8 @@ import android.graphics.drawable.RippleDrawable
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -54,6 +56,7 @@ import com.siqyin.uyghurkeyboard.update.UpdateChecker
 import com.siqyin.uyghurkeyboard.update.UpdateNotifier
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Main IME Service for Anar Keyboard (v2.0.0).
@@ -95,6 +98,9 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     private val contextWords = ArrayDeque<String>()
     private var lastUpdateCheckElapsedMs = 0L
     private val updateExecutor = Executors.newSingleThreadExecutor()
+    private val predictExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val predictGen = AtomicLong(0L)
 
     private val punctuationSet = setOf("،", "؛", "؟", "۔", ",", ".", "!", "?", ";", ":", "…", "\"")
     private val sentenceEnd = setOf("۔", "؟", "!", "?", ".")
@@ -369,6 +375,8 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        predictExecutor.shutdownNow()
         updateExecutor.shutdownNow()
         super.onDestroy()
     }
@@ -467,6 +475,34 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     }
 
     private fun showActivePanel() {
+        val targetExpanded: Int
+        val targetKeyboard: Int
+        val targetEmoji: Int
+        val targetClipboard: Int
+        val targetEditing: Int
+
+        if (candidatesExpanded && lastCandidates.isNotEmpty()) {
+            targetExpanded = View.VISIBLE
+            targetKeyboard = View.GONE
+            targetEmoji = View.GONE
+            targetClipboard = View.GONE
+            targetEditing = View.GONE
+        } else {
+            targetExpanded = View.GONE
+            targetKeyboard = if (page == Page.LETTERS || page == Page.SYMBOLS || page == Page.NUMBERS) View.VISIBLE else View.GONE
+            targetEmoji = if (page == Page.EMOJI) View.VISIBLE else View.GONE
+            targetClipboard = if (page == Page.CLIPBOARD) View.VISIBLE else View.GONE
+            targetEditing = if (page == Page.EDITING) View.VISIBLE else View.GONE
+        }
+
+        val changed =
+            (expandedCandidatesGrid != null && expandedCandidatesGrid?.visibility != targetExpanded) ||
+                (keyboard != null && keyboard?.visibility != targetKeyboard) ||
+                (emojiPanel != null && emojiPanel?.visibility != targetEmoji) ||
+                (clipboardPanel != null && clipboardPanel?.visibility != targetClipboard) ||
+                (editingPanel != null && editingPanel?.visibility != targetEditing)
+        if (!changed) return
+
         bodyContainer?.let { bc ->
             val transition = TransitionSet().apply {
                 ordering = TransitionSet.ORDERING_TOGETHER
@@ -477,19 +513,11 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             }
             TransitionManager.beginDelayedTransition(bc, transition)
         }
-        if (candidatesExpanded && lastCandidates.isNotEmpty()) {
-            keyboard?.visibility = View.GONE
-            emojiPanel?.visibility = View.GONE
-            clipboardPanel?.visibility = View.GONE
-            editingPanel?.visibility = View.GONE
-            expandedCandidatesGrid?.visibility = View.VISIBLE
-            return
-        }
-        expandedCandidatesGrid?.visibility = View.GONE
-        keyboard?.visibility = if (page == Page.LETTERS || page == Page.SYMBOLS || page == Page.NUMBERS) View.VISIBLE else View.GONE
-        emojiPanel?.visibility = if (page == Page.EMOJI) View.VISIBLE else View.GONE
-        clipboardPanel?.visibility = if (page == Page.CLIPBOARD) View.VISIBLE else View.GONE
-        editingPanel?.visibility = if (page == Page.EDITING) View.VISIBLE else View.GONE
+        expandedCandidatesGrid?.visibility = targetExpanded
+        keyboard?.visibility = targetKeyboard
+        emojiPanel?.visibility = targetEmoji
+        clipboardPanel?.visibility = targetClipboard
+        editingPanel?.visibility = targetEditing
     }
 
     private fun togglePanel(target: Page) {
@@ -504,6 +532,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     // MARK: KeyboardView.Listener
 
     override fun onKeyTap(key: KeyDef) {
+        toolbar?.hideStatus()
         suppressPredictionsForTools = false
         when (key.code) {
             KeyDef.CODE_SHIFT -> handleShift()
@@ -544,6 +573,21 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
     override fun onDeleteWord() {
         logic.clearComposingOrDeleteWord()
+        feedback()
+    }
+
+    override fun onDeleteAllBeforeCursor() {
+        val deleted = logic.deleteAllBeforeCursor()
+        if (deleted) {
+            toolbar?.showTransientStatus(getString(R.string.gesture_deleted_before_cursor))
+        }
+        feedback()
+    }
+
+    override fun onUndoDelete() {
+        val restored = logic.undoLastDelete()
+        val msgRes = if (restored) R.string.gesture_undo_restored else R.string.gesture_undo_empty
+        toolbar?.showTransientStatus(getString(msgRes), durationMs = 1500L)
         feedback()
     }
 
@@ -646,6 +690,20 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         }
     }
 
+    override fun onTextDeletedWhileIdle() {
+        contextWords.clear()
+        predictGen.incrementAndGet()
+        if (lastCandidates.isNotEmpty()) {
+            lastCandidates = emptyList()
+        }
+        if (candidatesExpanded) {
+            candidatesExpanded = false
+            toolbar?.setExpanded(false)
+            showActivePanel()
+        }
+        toolbar?.showTools()
+    }
+
     override fun onCandidatesChanged(items: List<Candidate>) {
         lastCandidates = items
         if (!logic.hasComposing()) {
@@ -658,6 +716,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
     private fun syncToolbar() {
         val tb = toolbar ?: return
+        val gen = predictGen.incrementAndGet()
         if (logic.hasComposing()) {
             tb.showCandidates(logic.currentRaw(), lastCandidates, expandable = lastCandidates.size > 4)
             return
@@ -668,33 +727,68 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             tb.showTools()
             return
         }
+
         val ctxList = contextWords.toList()
+        val phrasePreds = dictionary.phrasePredictions(ctxList, limit = 8)
+        val cachedKenLm = KenLmScorer.getCachedPrediction(ctxList)
+
         val combined = LinkedHashSet<String>(8)
-        // 1. Phrase / idiom / collocation predictions from Anar Dictionary (instant, even offline before KenLM loads)
-        val phrasePreds = dictionary.phrasePredictions(ctxList, limit = 6)
         phrasePreds.take(5).forEach { combined.add(it) }
-        // 2. Blend with KenLM neural character-level n-gram predictions
-        if (KenLmScorer.isReady() && combined.size < 8) {
-            val pool = dictionary.topWords(2500)
-            KenLmScorer.predict(ctxList, pool).forEach { pair ->
-                combined.add(pair.first)
-                if (combined.size >= 8) return@forEach
+        if (cachedKenLm != null) {
+            for (w in cachedKenLm) {
+                combined.add(w)
+                if (combined.size >= 8) break
             }
         }
-        // Fill remaining slots from phrase table if any
         if (combined.size < 8) {
-            phrasePreds.forEach {
-                combined.add(it)
-                if (combined.size >= 8) return@forEach
+            for (w in phrasePreds) {
+                combined.add(w)
+                if (combined.size >= 8) break
             }
         }
-        if (combined.isEmpty()) {
-            tb.showTools()
-        } else {
-            val words = combined.map { uey ->
-                if (scriptUly) Transliterator.toLatin(uey) else uey
-            }
+
+        if (combined.isNotEmpty()) {
+            val words = combined.map { uey -> if (scriptUly) Transliterator.toLatin(uey) else uey }
             tb.showPredictions(words)
+        } else {
+            tb.showTools()
+        }
+
+        if (cachedKenLm != null || !KenLmScorer.isReady() || combined.size >= 8) {
+            return
+        }
+
+        val ulyAtDispatch = scriptUly
+        runCatching {
+            predictExecutor.execute {
+                if (predictGen.get() != gen) return@execute
+                val pool = dictionary.topWords(600)
+                val kenPreds = KenLmScorer.predictCached(ctxList, pool, topK = 10)
+                if (predictGen.get() != gen || kenPreds.isEmpty()) return@execute
+
+                val merged = LinkedHashSet<String>(8)
+                phrasePreds.take(5).forEach { merged.add(it) }
+                for (w in kenPreds) {
+                    merged.add(w)
+                    if (merged.size >= 8) break
+                }
+                if (merged.size < 8) {
+                    for (w in phrasePreds) {
+                        merged.add(w)
+                        if (merged.size >= 8) break
+                    }
+                }
+                if (merged.isEmpty()) return@execute
+
+                val displayWords = merged.map { uey -> if (ulyAtDispatch) Transliterator.toLatin(uey) else uey }
+                mainHandler.post {
+                    if (predictGen.get() != gen) return@post
+                    if (logic.hasComposing() || suppressPredictionsForTools || page != Page.LETTERS || screen != Screen.UYGHUR) {
+                        return@post
+                    }
+                    toolbar?.showPredictions(displayWords)
+                }
+            }
         }
     }
 

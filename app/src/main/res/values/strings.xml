@@ -119,4 +119,8 @@
     <string name="ecosystem_open_dict">Open Dictionary</string>
     <string name="ecosystem_download_dict">Get Dictionary</string>
     <string name="ecosystem_github">GitHub</string>
+
+    <string name="gesture_deleted_before_cursor">Cleared before cursor · Swipe ↓ to undo</string>
+    <string name="gesture_undo_restored">Deletion undone</string>
+    <string name="gesture_undo_empty">Nothing to undo</string>
 </resources>

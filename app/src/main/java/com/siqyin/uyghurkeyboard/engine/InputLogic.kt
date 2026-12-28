@@ -3,7 +3,9 @@ package com.siqyin.uyghurkeyboard.engine
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import java.util.ArrayDeque
 import java.util.Locale
 
 /** One candidate row item: what is shown and what is committed. */
@@ -37,6 +39,7 @@ class InputLogic(
         fun onCandidatesChanged(items: List<Candidate>)
         fun onShiftChanged(shifted: Boolean)
         fun onWordCommitted(word: String)
+        fun onTextDeletedWhileIdle()
     }
 
     enum class Script { UEY, ULY, WESTERN }
@@ -65,6 +68,25 @@ class InputLogic(
     private var flashSpaceActive = false
     private var flashToken = 0
     private var flashRollbackRunnable: Runnable? = null
+
+    private val undoStack = ArrayDeque<String>()
+    private val pendingCharDeletes = StringBuilder()
+    private var lastCharDeleteTimeMs = 0L
+
+    private fun pushUndo(text: String) {
+        if (text.isEmpty()) return
+        undoStack.addLast(text)
+        while (undoStack.size > MAX_UNDO_ENTRIES) {
+            undoStack.removeFirst()
+        }
+    }
+
+    private fun flushCharDeleteBatch() {
+        if (pendingCharDeletes.isEmpty()) return
+        pushUndo(pendingCharDeletes.toString())
+        pendingCharDeletes.clear()
+        lastCharDeleteTimeMs = 0L
+    }
 
     fun isShifted(): Boolean = capsLock || shiftArmed
     fun isCapsLock(): Boolean = capsLock
@@ -100,6 +122,7 @@ class InputLogic(
     }
 
     fun onCursorMoved() {
+        flushCharDeleteBatch()
         val conn = host.inputConnection()
         cancelFlashTimerOnly()
         flashSpaceActive = false
@@ -128,6 +151,7 @@ class InputLogic(
 
     fun typeLetter(raw: String) {
         val connection = host.inputConnection() ?: return
+        flushCharDeleteBatch()
         cancelFlashIfNeeded(connection)
 
         if (script == Script.UEY) {
@@ -193,6 +217,7 @@ class InputLogic(
 
     fun space() {
         val connection = host.inputConnection() ?: return
+        flushCharDeleteBatch()
         if (buffer.isNotEmpty()) {
             commitWord(connection, withAutoSpace = autoSpace)
         } else {
@@ -255,6 +280,7 @@ class InputLogic(
 
     fun punctuation(text: String, sentenceEnding: Boolean) {
         val connection = host.inputConnection() ?: return
+        flushCharDeleteBatch()
         cancelFlashIfNeeded(connection)
         if (buffer.isNotEmpty()) commitWord(connection, withAutoSpace = false)
 
@@ -286,6 +312,7 @@ class InputLogic(
 
     fun commitRaw(text: String) {
         val connection = host.inputConnection() ?: return
+        flushCharDeleteBatch()
         cancelFlashIfNeeded(connection)
         if (buffer.isNotEmpty()) commitWord(connection, withAutoSpace = false)
         hasTrailingAutoSpace = false
@@ -296,6 +323,7 @@ class InputLogic(
 
     fun enter() {
         val connection = host.inputConnection() ?: return
+        flushCharDeleteBatch()
         cancelFlashIfNeeded(connection)
         if (buffer.isNotEmpty()) commitWord(connection, withAutoSpace = false)
         hasTrailingAutoSpace = false
@@ -316,20 +344,52 @@ class InputLogic(
                 manualShiftOverride = false
                 refreshAutoCap(connection)
             }
-        } else {
+            hasTrailingAutoSpace = false
+            updateCandidates()
+            return
+        }
+
+        val selected = runCatching { connection.getSelectedText(0) }.getOrNull()
+        if (!selected.isNullOrEmpty()) {
+            flushCharDeleteBatch()
+            pushUndo(selected.toString())
             connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
             connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
-            manualShiftOverride = false
-            refreshAutoCap(connection)
+        } else {
+            val before2 = runCatching { connection.getTextBeforeCursor(2, 0) }.getOrNull()
+            if (!before2.isNullOrEmpty()) {
+                val delLen = if (before2.length >= 2 &&
+                    Character.isSurrogatePair(before2[before2.length - 2], before2[before2.length - 1])
+                ) {
+                    2
+                } else {
+                    1
+                }
+                val deleted = before2.substring(before2.length - delLen)
+                val now = System.currentTimeMillis()
+                if (pendingCharDeletes.isNotEmpty() && now - lastCharDeleteTimeMs > CHAR_DELETE_BATCH_MS) {
+                    flushCharDeleteBatch()
+                }
+                pendingCharDeletes.insert(0, deleted)
+                lastCharDeleteTimeMs = now
+                connection.deleteSurroundingText(delLen, 0)
+            } else {
+                connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+                connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+            }
         }
+        manualShiftOverride = false
         hasTrailingAutoSpace = false
-        updateCandidates()
+        refreshAutoCap(connection)
+        host.onTextDeletedWhileIdle()
     }
 
     fun clearComposingOrDeleteWord() {
         val connection = host.inputConnection() ?: return
+        flushCharDeleteBatch()
         cancelFlashIfNeeded(connection)
         if (buffer.isNotEmpty()) {
+            pushUndo(buffer.toString())
             buffer.clear()
             connection.setComposingText("", 1)
             wordCap = false
@@ -349,12 +409,81 @@ class InputLogic(
                 i--
             }
             if (deleteCount > 0) {
+                val deleted = before.substring(before.length - deleteCount)
+                pushUndo(deleted)
                 connection.deleteSurroundingText(deleteCount, 0)
             }
             manualShiftOverride = false
             refreshAutoCap(connection)
+            host.onTextDeletedWhileIdle()
         }
         hasTrailingAutoSpace = false
+    }
+
+    /** Delete all text strictly before the cursor and save it onto the undo stack. */
+    fun deleteAllBeforeCursor(): Boolean {
+        val connection = host.inputConnection() ?: return false
+        cancelFlashIfNeeded(connection)
+        flushCharDeleteBatch()
+
+        val composing = if (buffer.isNotEmpty()) {
+            val s = buffer.toString()
+            buffer.clear()
+            connection.setComposingText("", 1)
+            s
+        } else {
+            ""
+        }
+
+        val extracted = runCatching { connection.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()
+        val committedBefore = if (extracted?.text != null) {
+            val fullText = extracted.text.toString()
+            val beforePos = minOf(extracted.selectionStart, extracted.selectionEnd).coerceIn(0, fullText.length)
+            if (beforePos > 0) fullText.substring(0, beforePos) else ""
+        } else {
+            runCatching { connection.getTextBeforeCursor(100_000, 0)?.toString() }.getOrNull().orEmpty()
+        }
+
+        val totalDeleted = committedBefore + composing
+        if (totalDeleted.isEmpty()) {
+            updateCandidates()
+            return false
+        }
+
+        if (committedBefore.isNotEmpty()) {
+            connection.beginBatchEdit()
+            try {
+                connection.deleteSurroundingText(committedBefore.length, 0)
+            } finally {
+                connection.endBatchEdit()
+            }
+        }
+
+        pushUndo(totalDeleted)
+        wordCap = false
+        hasTrailingAutoSpace = false
+        manualShiftOverride = false
+        refreshAutoCap(connection)
+        host.onTextDeletedWhileIdle()
+        updateCandidates()
+        return true
+    }
+
+    /** Restore the most recent deleted text chunk from the undo stack at the cursor. */
+    fun undoLastDelete(): Boolean {
+        val connection = host.inputConnection() ?: return false
+        cancelFlashIfNeeded(connection)
+        flushCharDeleteBatch()
+        if (undoStack.isEmpty()) return false
+        if (buffer.isNotEmpty()) commitWord(connection, withAutoSpace = false)
+        val restored = undoStack.removeLast()
+        if (restored.isEmpty()) return false
+        connection.commitText(restored, 1)
+        hasTrailingAutoSpace = restored.endsWith(" ")
+        manualShiftOverride = false
+        refreshAutoCap(connection)
+        updateCandidates()
+        return true
     }
 
     /** Ensure one leading space when committing a predicted next word from IDLE state. */
@@ -380,6 +509,7 @@ class InputLogic(
 
     fun commitCandidate(candidate: Candidate) {
         val connection = host.inputConnection() ?: return
+        flushCharDeleteBatch()
         cancelFlashIfNeeded(connection)
         val out = candidate.commit
         val leading = if (needsLeadingSpaceBeforeComposing(connection)) " " else ""
@@ -401,6 +531,9 @@ class InputLogic(
         cancelFlashTimerOnly()
         flashSpaceActive = false
         buffer.clear()
+        undoStack.clear()
+        pendingCharDeletes.clear()
+        lastCharDeleteTimeMs = 0L
         hasTrailingAutoSpace = false
         sentenceStart = true
         capsLock = false
@@ -513,21 +646,12 @@ class InputLogic(
         }
         val ctxWords = contextWordsProvider?.invoke().orEmpty()
         val ctxBoost = dictionary.contextBoostSet(ctxWords)
-        val rawFound = dictionary.candidates(
+        val found = dictionary.candidates(
             prefix = ueyPrefix,
             fuzzy = script == Script.ULY,
             limit = 16,
             contextBoost = ctxBoost,
         )
-        val found = if (rawFound.size > 1 && KenLmScorer.isReady()) {
-            rawFound.sortedByDescending { candidate ->
-                val exactBoost = if (candidate == ueyPrefix) 100f else 0f
-                val phraseBoost = if (candidate in ctxBoost) 40f else 0f
-                exactBoost + phraseBoost + KenLmScorer.score(candidate)
-            }
-        } else {
-            rawFound
-        }
         val corrections = if (found.isEmpty() && autoCorrect) dictionary.corrections(ueyPrefix, limit = 6) else emptyList()
         val items = (found + corrections).map { word ->
             if (script == Script.ULY) {
@@ -542,6 +666,8 @@ class InputLogic(
 
     companion object {
         private const val FLASH_ROLLBACK_MS = 75L
+        private const val MAX_UNDO_ENTRIES = 20
+        private const val CHAR_DELETE_BATCH_MS = 1500L
 
         val UEY_VOWELS: Set<Char> = setOf('ا', 'ە', 'ى', 'و', 'ۇ', 'ۆ', 'ۈ', 'ې')
 

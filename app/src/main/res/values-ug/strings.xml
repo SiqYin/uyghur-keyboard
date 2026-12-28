@@ -118,4 +118,8 @@
     <string name="ecosystem_open_dict">لۇغەتنى ئېچىش</string>
     <string name="ecosystem_download_dict">لۇغەتنى چۈشۈرۈش</string>
     <string name="ecosystem_github">GitHub</string>
+
+    <string name="gesture_deleted_before_cursor">نۇر بەلگە ئالدى تازىلاندى · تۆۋەنگە سىيرىپ ئەسلىگە كەلتۈرۈڭ</string>
+    <string name="gesture_undo_restored">ئۆچۈرۈلگەن مەزمۇن ئەسلىگە كەلتۈرۈلدى</string>
+    <string name="gesture_undo_empty">ئەسلىگە كەلتۈرىدىغان مەزمۇن يوق</string>
 </resources>

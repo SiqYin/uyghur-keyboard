@@ -2,6 +2,8 @@ package com.siqyin.uyghurkeyboard.engine
 
 import android.content.Context
 import java.io.File
+import java.util.LinkedHashMap
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * JNI bridge to the bundled KenLM language model
@@ -16,9 +18,18 @@ import java.io.File
  */
 object KenLmScorer {
 
+    private const val MAX_SCORE_CACHE = 4096
+    private const val MAX_PREDICT_CACHE = 64
+
     @Volatile
     private var ready = false
     private var attempted = false
+
+    private val scoreCache = ConcurrentHashMap<String, Float>()
+    private val predictCache = object : LinkedHashMap<String, List<String>>(MAX_PREDICT_CACHE, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<String>>?): Boolean =
+            size > MAX_PREDICT_CACHE
+    }
 
     private external fun nativeInit(path: String): Boolean
     private external fun nativeScore(word: String): Float
@@ -50,7 +61,57 @@ object KenLmScorer {
     fun isReady(): Boolean = ready
 
     /** KenLM log10 probability of a (Uyghur Arabic script) word; higher is better. */
-    fun score(word: String): Float = if (ready) nativeScore(word) else -99.0f
+    fun score(word: String): Float {
+        if (!ready) return -99.0f
+        scoreCache[word]?.let { return it }
+        val prob = try {
+            nativeScore(word)
+        } catch (_: Throwable) {
+            return -99.0f
+        }
+        if (scoreCache.size < MAX_SCORE_CACHE) {
+            scoreCache[word] = prob
+        }
+        return prob
+    }
+
+    /** Returns cached next-word predictions for [context] without touching JNI or mmap. */
+    fun getCachedPrediction(context: List<String>): List<String>? {
+        if (context.isEmpty()) return null
+        val key = context.joinToString(" ")
+        return synchronized(predictCache) { predictCache[key] }
+    }
+
+    /**
+     * Score [candidates] for [context] with LRU caching so repeated contexts return in O(1).
+     * Intended to be called on a background thread.
+     */
+    fun predictCached(
+        context: List<String>,
+        candidates: List<String>,
+        topK: Int = 10,
+    ): List<String> {
+        if (!ready || context.isEmpty() || candidates.isEmpty() || topK <= 0) return emptyList()
+        val ctx = context.joinToString(" ")
+        synchronized(predictCache) {
+            predictCache[ctx]?.let { return it }
+        }
+        val cands = candidates.joinToString("\n")
+        val scores = try {
+            nativePredict(ctx, cands)
+        } catch (_: Throwable) {
+            return emptyList()
+        }
+        if (scores.isEmpty()) return emptyList()
+        val top = candidates.mapIndexed { i, c -> c to (scores.getOrElse(i) { -99.0f }) }
+            .sortedByDescending { it.second }
+            .take(topK)
+            .map { it.first }
+        synchronized(predictCache) {
+            predictCache[ctx] = top
+        }
+        return top
+    }
 
     /**
      * Score each candidate word given the preceding context words, returning them sorted
@@ -80,5 +141,7 @@ object KenLmScorer {
             }
         }
         ready = false
+        scoreCache.clear()
+        synchronized(predictCache) { predictCache.clear() }
     }
 }

@@ -47,6 +47,8 @@ class KeyboardView @JvmOverloads constructor(
         fun onKeyLongPress(key: KeyDef): Boolean
         fun onCursorMove(delta: Int)
         fun onDeleteWord()
+        fun onDeleteAllBeforeCursor()
+        fun onUndoDelete()
     }
 
     var listener: Listener? = null
@@ -93,6 +95,7 @@ class KeyboardView @JvmOverloads constructor(
             val clamped = value.coerceIn(0.8f, 1.25f)
             if (field != clamped) {
                 field = clamped
+                layoutDirty = true
                 requestLayout()
                 invalidate()
             }
@@ -102,6 +105,7 @@ class KeyboardView @JvmOverloads constructor(
         set(value) {
             if (field != value) {
                 field = value
+                layoutDirty = true
                 requestLayout()
                 invalidate()
             }
@@ -119,6 +123,7 @@ class KeyboardView @JvmOverloads constructor(
         set(value) {
             field = value
             pressedKey = null
+            layoutDirty = true
             dismissAllPopups()
             requestLayout()
             invalidate()
@@ -132,17 +137,24 @@ class KeyboardView @JvmOverloads constructor(
 
     private data class KeyBox(val key: KeyDef, val rect: RectF, val rowIndex: Int)
     private val keyBoxes = ArrayList<KeyBox>()
+    private var layoutDirty = true
+    private var lastLayoutWidth = 0
+    private val drawRectScratch = RectF()
+    private val shadowRectScratch = RectF()
 
     private var pressedKey: KeyDef? = null
     private var pressedRect: RectF? = null
     private var longPressFired = false
     private var repeatRunnable: Runnable? = null
+    private var repeatFired = false
+    private var repeatCount = 0
 
-    // Spacebar cursor gesture & backspace word-delete gesture
+    // Spacebar cursor gesture & backspace swipe gestures (up=clear, down=undo, left=delete word)
     private var downX = 0f
+    private var downY = 0f
     private var lastSpaceStepX = 0f
     private var spaceMovedCursor = false
-    private var backspaceSwiped = false
+    private var backspaceGestureConsumed = false
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
 
     // Floating popups
@@ -195,9 +207,20 @@ class KeyboardView @JvmOverloads constructor(
         setMeasuredDimension(width, height)
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw || h != oldh) {
+            layoutDirty = true
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        layoutKeys(width)
+        if (layoutDirty || width != lastLayoutWidth) {
+            layoutKeys(width)
+            layoutDirty = false
+            lastLayoutWidth = width
+        }
         fillPaint.color = palette.background
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fillPaint)
 
@@ -210,22 +233,27 @@ class KeyboardView @JvmOverloads constructor(
             val isSpace = key.code == KeyDef.CODE_SPACE
 
             // Subtle tactile press inset so pressed keys feel springy without layout jitter
-            val drawRect = if (isPressed) {
+            if (isPressed) {
                 val inset = dp(1.2f)
-                RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset * 0.4f)
+                drawRectScratch.set(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset * 0.4f)
             } else {
-                rect
+                drawRectScratch.set(rect)
             }
 
             // Bottom subtle elevation shadow
             val keyRadius = when {
-                isEnter || isSpace -> (drawRect.height() / 2f).coerceAtMost(dp(22f))
+                isEnter || isSpace -> (drawRectScratch.height() / 2f).coerceAtMost(dp(22f))
                 else -> corner
             }
             if (!isPressed) {
-                val shadowRect = RectF(drawRect.left, drawRect.top + shadowOffset, drawRect.right, drawRect.bottom + shadowOffset)
+                shadowRectScratch.set(
+                    drawRectScratch.left,
+                    drawRectScratch.top + shadowOffset,
+                    drawRectScratch.right,
+                    drawRectScratch.bottom + shadowOffset,
+                )
                 shadowPaint.color = palette.keyShadow
-                canvas.drawRoundRect(shadowRect, keyRadius, keyRadius, shadowPaint)
+                canvas.drawRoundRect(shadowRectScratch, keyRadius, keyRadius, shadowPaint)
             }
 
             // Key body fill
@@ -238,7 +266,7 @@ class KeyboardView @JvmOverloads constructor(
                 !key.isText && !isSpace -> palette.specialKey
                 else -> palette.key
             }
-            canvas.drawRoundRect(drawRect, keyRadius, keyRadius, fillPaint)
+            canvas.drawRoundRect(drawRectScratch, keyRadius, keyRadius, fillPaint)
 
             val fgColor = when {
                 isEnter -> palette.accentOnSurface
@@ -526,14 +554,20 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun startRepeat(key: KeyDef) {
         if (key.code != KeyDef.CODE_DELETE) return
+        stopRepeat()
+        repeatCount = 0
         val runnable = object : Runnable {
             override fun run() {
-                if (!backspaceSwiped) listener?.onKeyTap(key)
-                handler.postDelayed(this, 65L)
+                if (pressedKey?.code != KeyDef.CODE_DELETE || backspaceGestureConsumed) return
+                repeatFired = true
+                repeatCount++
+                listener?.onKeyTap(key)
+                val nextDelay = if (repeatCount >= 8) 32L else 50L
+                handler.postDelayed(this, nextDelay)
             }
         }
         repeatRunnable = runnable
-        handler.postDelayed(runnable, 380L)
+        handler.postDelayed(runnable, 300L)
     }
 
     private fun stopRepeat() {
@@ -554,10 +588,12 @@ class KeyboardView @JvmOverloads constructor(
                 pressedKey = box.key
                 pressedRect = box.rect
                 downX = event.x
+                downY = event.y
                 lastSpaceStepX = event.x
                 longPressFired = false
                 spaceMovedCursor = false
-                backspaceSwiped = false
+                backspaceGestureConsumed = false
+                repeatFired = false
                 handler.postDelayed(longPressAction, 430L)
                 startRepeat(box.key)
                 showKeyPreview(box)
@@ -584,12 +620,32 @@ class KeyboardView @JvmOverloads constructor(
                     }
                     return true
                 }
-                if (key.code == KeyDef.CODE_DELETE && !backspaceSwiped) {
-                    if (downX - event.x > dp(36f)) {
-                        backspaceSwiped = true
-                        handler.removeCallbacks(longPressAction)
-                        stopRepeat()
-                        listener?.onDeleteWord()
+                if (key.code == KeyDef.CODE_DELETE) {
+                    if (!backspaceGestureConsumed) {
+                        val dx = event.x - downX
+                        val dy = event.y - downY
+                        val vertThreshold = dp(32f)
+                        val horizThreshold = dp(36f)
+                        when {
+                            -dy > vertThreshold && abs(dy) > abs(dx) * 1.15f -> {
+                                backspaceGestureConsumed = true
+                                handler.removeCallbacks(longPressAction)
+                                stopRepeat()
+                                listener?.onDeleteAllBeforeCursor()
+                            }
+                            dy > vertThreshold && abs(dy) > abs(dx) * 1.15f -> {
+                                backspaceGestureConsumed = true
+                                handler.removeCallbacks(longPressAction)
+                                stopRepeat()
+                                listener?.onUndoDelete()
+                            }
+                            -dx > horizThreshold && abs(dx) > abs(dy) * 1.15f -> {
+                                backspaceGestureConsumed = true
+                                handler.removeCallbacks(longPressAction)
+                                stopRepeat()
+                                listener?.onDeleteWord()
+                            }
+                        }
                     }
                     return true
                 }
@@ -600,6 +656,7 @@ class KeyboardView @JvmOverloads constructor(
                     stopRepeat()
                     pressedKey = box?.key
                     pressedRect = box?.rect
+                    repeatFired = false
                     if (box != null) {
                         handler.postDelayed(longPressAction, 430L)
                         startRepeat(box.key)
@@ -629,7 +686,7 @@ class KeyboardView @JvmOverloads constructor(
                     listener?.onKeyTap(KeyDef.text(pickedOption))
                     return true
                 }
-                if (key != null && !longPressFired && !spaceMovedCursor && !backspaceSwiped) {
+                if (key != null && !longPressFired && !spaceMovedCursor && !backspaceGestureConsumed && !repeatFired) {
                     listener?.onKeyTap(key)
                 }
                 return true
