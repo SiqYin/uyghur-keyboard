@@ -10,6 +10,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -17,6 +18,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.siqyin.uyghurkeyboard.R
 import com.siqyin.uyghurkeyboard.engine.Candidate
 import com.siqyin.uyghurkeyboard.ui.Palette
@@ -85,7 +87,10 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(5), dp(12), dp(5))
-            setOnClickListener { listener?.onToggleScript() }
+            setOnClickListener {
+                bounceView(it)
+                listener?.onToggleScript()
+            }
         }
         val spacer = View(context)
         emojiBtn = makeToolButton(R.drawable.ic_baseline_tag_faces_24, context.getString(R.string.key_symbols)) {
@@ -178,8 +183,7 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
 
     fun showTools() {
         expandedCandidates = false
-        candidateStrip.visibility = View.GONE
-        toolsStrip.visibility = View.VISIBLE
+        crossfadeStrips(showCandidates = false)
         styleViews()
     }
 
@@ -188,8 +192,7 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
             showTools()
             return
         }
-        toolsStrip.visibility = View.GONE
-        candidateStrip.visibility = View.VISIBLE
+        crossfadeStrips(showCandidates = true)
 
         if (raw.isNotEmpty()) {
             preeditBadge.text = raw
@@ -211,13 +214,16 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
                 typeface = if (idx == 0) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 setTextColor(if (idx == 0) palette.chipActiveText else palette.text)
-                setPadding(dp(12), dp(5), dp(12), dp(5))
+                setPadding(dp(13), dp(5), dp(13), dp(5))
                 val shape = GradientDrawable().apply {
                     setColor(if (idx == 0) palette.chipActiveBackground else Color.TRANSPARENT)
-                    cornerRadius = dp(10).toFloat()
+                    cornerRadius = dp(999).toFloat()
                 }
                 background = RippleDrawable(ColorStateList.valueOf(palette.keyPressed), shape, shape)
-                setOnClickListener { listener?.onPickCandidate(item) }
+                setOnClickListener {
+                    bounceView(it)
+                    listener?.onPickCandidate(item)
+                }
             }
             candRow.addView(tv, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginStart = dp(2)
@@ -232,8 +238,7 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
             showTools()
             return
         }
-        toolsStrip.visibility = View.GONE
-        candidateStrip.visibility = View.VISIBLE
+        crossfadeStrips(showCandidates = true)
         preeditBadge.visibility = View.GONE
         expandBtn.visibility = View.GONE
 
@@ -244,14 +249,17 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
                 text = word
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 typeface = if (idx == 0) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                setTextColor(if (idx == 0) palette.accent else palette.text)
-                setPadding(dp(12), dp(5), dp(12), dp(5))
+                setTextColor(if (idx == 0) palette.chipActiveText else palette.text)
+                setPadding(dp(13), dp(5), dp(13), dp(5))
                 val shape = GradientDrawable().apply {
-                    setColor(if (idx == 0) palette.chipBackground else Color.TRANSPARENT)
-                    cornerRadius = dp(10).toFloat()
+                    setColor(if (idx == 0) palette.chipActiveBackground else Color.TRANSPARENT)
+                    cornerRadius = dp(999).toFloat()
                 }
                 background = RippleDrawable(ColorStateList.valueOf(palette.keyPressed), shape, shape)
-                setOnClickListener { listener?.onPickPrediction(word) }
+                setOnClickListener {
+                    bounceView(it)
+                    listener?.onPickPrediction(word)
+                }
             }
             candRow.addView(tv, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginStart = dp(2)
@@ -259,6 +267,40 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
             })
         }
         candScroll.scrollTo(0, 0)
+    }
+
+    private fun crossfadeStrips(showCandidates: Boolean) {
+        val incoming = if (showCandidates) candidateStrip else toolsStrip
+        val outgoing = if (showCandidates) toolsStrip else candidateStrip
+        if (incoming.visibility == View.VISIBLE && outgoing.visibility == View.GONE) return
+        val shift = dp(6).toFloat()
+        outgoing.animate().cancel()
+        incoming.animate().cancel()
+        outgoing.visibility = View.GONE
+        outgoing.alpha = 1f
+        outgoing.translationY = 0f
+
+        incoming.alpha = 0f
+        incoming.translationY = if (showCandidates) shift else -shift
+        incoming.visibility = View.VISIBLE
+        incoming.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(140L)
+            .setInterpolator(FastOutSlowInInterpolator())
+            .start()
+    }
+
+    private fun bounceView(v: View) {
+        v.animate().cancel()
+        v.scaleX = 0.90f
+        v.scaleY = 0.90f
+        v.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(220L)
+            .setInterpolator(OvershootInterpolator(1.8f))
+            .start()
     }
 
     private fun styleViews() {
@@ -271,7 +313,7 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
             scriptBadge.setTextColor(palette.chipActiveText)
             val pill = GradientDrawable().apply {
                 setColor(palette.chipActiveBackground)
-                cornerRadius = dp(15).toFloat()
+                cornerRadius = dp(999).toFloat()
             }
             scriptBadge.background = RippleDrawable(ColorStateList.valueOf(palette.keyPressed), pill, pill)
         } else {
@@ -280,7 +322,7 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
             scriptBadge.setTextColor(palette.text)
             val pill = GradientDrawable().apply {
                 setColor(palette.chipBackground)
-                cornerRadius = dp(15).toFloat()
+                cornerRadius = dp(999).toFloat()
             }
             scriptBadge.background = RippleDrawable(ColorStateList.valueOf(palette.keyPressed), pill, pill)
         }

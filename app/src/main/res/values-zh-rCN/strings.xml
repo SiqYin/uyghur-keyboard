@@ -107,4 +107,15 @@
     <string name="notification_permission_message">允许通知权限，以便阿那礼输入法在检测到新版本时及时提醒您。</string>
     <string name="grant_permission">允许</string>
     <string name="i_do_not_need_it">暂不需要</string>
+
+    <string name="settings_dynamic_color">Material You 动态取色</string>
+    <string name="settings_dynamic_color_desc">Android 12+ 跟随壁纸取色；关闭后使用阿那礼石榴红标志性主题</string>
+    <string name="settings_section_ecosystem">阿那礼生态</string>
+    <string name="ecosystem_motto">“阿那礼”（ئانار / Anar）意为石榴，寓意“中国 56 个民族像石榴籽一样紧紧抱在一起”。</string>
+    <string name="ecosystem_dict_title">阿那礼维汉词典</string>
+    <string name="ecosystem_dict_desc">713,628 词条离线维汉/汉维/英文双向词典，含彩色词素拆解、格变化活用表、传统/拉丁维文互转与 Index-Translate 翻译。</string>
+    <string name="ecosystem_lexicon_stats">已内置共享词库：231,700 词 · 77,000 短语联想规则</string>
+    <string name="ecosystem_open_dict">打开词典</string>
+    <string name="ecosystem_download_dict">下载词典</string>
+    <string name="ecosystem_github">GitHub</string>
 </resources>

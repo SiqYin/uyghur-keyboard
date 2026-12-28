@@ -2,33 +2,61 @@ package com.siqyin.uyghurkeyboard.engine
 
 import android.content.Context
 import java.io.BufferedReader
+import java.util.concurrent.Executors
 
 /**
- * Uyghur word dictionary: bundled frequency list + learned user words.
- * One UEY word list is shared by both the traditional and the Latin keyboard;
- * Latin input is converted to UEY before lookup.
+ * Uyghur word & phrase dictionary:
+ *  - Bundled 231k+ UEY frequency dictionary (`assets/dict/ug.txt`, merging
+ *    Uyghur-Corpus + Anar Dictionary single words, tokens, lemmas, and variants).
+ *  - Bundled 77k bigram/trigram continuation rules (`assets/dict/ug_phrases.txt`)
+ *    extracted from Anar Dictionary's 340k+ multi-word phrases, idioms, and examples.
+ *  - Learned personal words persisted in SharedPreferences.
  *
- * Improvements in v2.0.0:
- *  - Exact prefix matches are surfaced first (with higher priority than longer extensions);
- *  - Typing UEY bare word-initial vowels (e.g. when Smart Hamza is off) seamlessly searches
- *    the 'ئ'-initial bucket;
- *  - Medial hamza tolerance allows words like سائەت / سەنئەت to be found even if medial ئ
- *    is omitted while exact hamza matches always rank higher.
+ * Loads asynchronously on a background thread with an atomic immutable snapshot swap
+ * so the keyboard opens instantaneously with zero main-thread jank.
  */
 class UyghurDictionary(context: Context) {
 
-    private val words = HashMap<String, Int>(150000)
-    private val byInitial = HashMap<Char, MutableList<String>>()
-    private val frequent = ArrayList<String>()
-    private val userWords = HashMap<String, Int>()
-    private val prefs = context.getSharedPreferences("user_dict", Context.MODE_PRIVATE)
-
-    init {
-        loadBundled(context)
-        loadUser()
+    private class Snapshot(
+        val words: HashMap<String, Int>,
+        val byInitial: HashMap<Char, List<String>>,
+        val frequent: List<String>,
+        val bigrams: HashMap<String, List<String>>,
+        val trigrams: HashMap<String, List<String>>,
+    ) {
+        val wordCount: Int get() = words.size
+        val phraseRuleCount: Int get() = bigrams.size + trigrams.size
     }
 
+    @Volatile
+    private var snapshot: Snapshot = Snapshot(
+        words = HashMap(),
+        byInitial = HashMap(),
+        frequent = emptyList(),
+        bigrams = HashMap(),
+        trigrams = HashMap(),
+    )
+
+    private val userWords = HashMap<String, Int>()
+    private val prefs = context.getSharedPreferences("user_dict", Context.MODE_PRIVATE)
+    private val loader = Executors.newSingleThreadExecutor()
+
+    init {
+        loadUser()
+        val appContext = context.applicationContext
+        loader.execute { loadBundled(appContext) }
+    }
+
+    fun bundledWordCount(): Int = snapshot.wordCount
+
+    fun phraseRuleCount(): Int = snapshot.phraseRuleCount
+
     private fun loadBundled(context: Context) {
+        val loadedWords = HashMap<String, Int>(250_000)
+        val loadedByInitial = HashMap<Char, MutableList<String>>(64)
+        val loadedBigrams = HashMap<String, List<String>>(44_000)
+        val loadedTrigrams = HashMap<String, List<String>>(36_000)
+
         try {
             context.assets.open("dict/ug.txt").use { input ->
                 BufferedReader(input.bufferedReader()).useLines { lines ->
@@ -38,23 +66,90 @@ class UyghurDictionary(context: Context) {
                         val word = line.substring(0, tab)
                         if (word.isEmpty()) continue
                         val freq = line.substring(tab + 1).toIntOrNull() ?: 1
-                        words[word] = freq
-                        byInitial.getOrPut(word[0]) { ArrayList() }.add(word)
+                        loadedWords[word] = freq
+                        loadedByInitial.getOrPut(word[0]) { ArrayList() }.add(word)
                     }
                 }
             }
-            val top = words.entries.sortedByDescending { it.value }.take(8000)
-            frequent.clear()
-            for (e in top) frequent.add(e.key)
         } catch (_: Exception) {
-            // Missing asset simply means no suggestions.
+            // Missing word asset simply leaves base dictionary empty.
         }
+
+        try {
+            context.assets.open("dict/ug_phrases.txt").use { input ->
+                BufferedReader(input.bufferedReader()).useLines { lines ->
+                    for (line in lines) {
+                        if (line.length < 4 || line[1] != '\t') continue
+                        val secondTab = line.indexOf('\t', 2)
+                        if (secondTab <= 2) continue
+                        val kind = line[0]
+                        val key = line.substring(2, secondTab)
+                        val values = line.substring(secondTab + 1).split(',').filter { it.isNotEmpty() }
+                        if (values.isEmpty()) continue
+                        when (kind) {
+                            'B' -> loadedBigrams[key] = values
+                            'T' -> loadedTrigrams[key] = values
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Missing phrase asset gracefully falls back to KenLM / unigram ranking.
+        }
+
+        val top = loadedWords.entries.sortedByDescending { it.value }.take(8000).map { it.key }
+        val immutableByInitial = HashMap<Char, List<String>>(loadedByInitial.size)
+        for ((k, v) in loadedByInitial) {
+            immutableByInitial[k] = v
+        }
+
+        snapshot = Snapshot(
+            words = loadedWords,
+            byInitial = immutableByInitial,
+            frequent = top,
+            bigrams = loadedBigrams,
+            trigrams = loadedTrigrams,
+        )
     }
 
     private fun loadUser() {
-        for ((key, value) in prefs.all) {
-            if (key is String && value is Int) userWords[key] = value
+        synchronized(userWords) {
+            for ((key, value) in prefs.all) {
+                if (key is String && value is Int) userWords[key] = value
+            }
         }
+    }
+
+    /**
+     * Returns context-aware next-word predictions from Anar Dictionary's
+     * trigram (idioms/sentences) and bigram (collocations) continuation tables.
+     */
+    fun phrasePredictions(contextWords: List<String>, limit: Int = 8): List<String> {
+        if (contextWords.isEmpty()) return emptyList()
+        val snap = snapshot
+        val out = LinkedHashSet<String>(limit)
+
+        if (contextWords.size >= 2) {
+            val triKey = "${contextWords[contextWords.lastIndex - 1]} ${contextWords.last()}"
+            snap.trigrams[triKey]?.forEach { w ->
+                out.add(w)
+                if (out.size >= limit) return out.toList()
+            }
+        }
+
+        val biKey = contextWords.last()
+        snap.bigrams[biKey]?.forEach { w ->
+            out.add(w)
+            if (out.size >= limit) return out.toList()
+        }
+
+        return out.toList()
+    }
+
+    /** High-priority continuation set used to boost matching prefix candidates while typing. */
+    fun contextBoostSet(contextWords: List<String>): Set<String> {
+        if (contextWords.isEmpty()) return emptySet()
+        return phrasePredictions(contextWords, limit = 12).toHashSet()
     }
 
     private fun normalizeVowels(s: String): String {
@@ -85,14 +180,22 @@ class UyghurDictionary(context: Context) {
         return sb.toString()
     }
 
-    fun candidates(prefix: String, fuzzy: Boolean = false, limit: Int = 16): List<String> {
+    fun candidates(
+        prefix: String,
+        fuzzy: Boolean = false,
+        limit: Int = 16,
+        contextBoost: Set<String> = emptySet(),
+    ): List<String> {
         if (prefix.isEmpty()) return emptyList()
+        val snap = snapshot
+        val userCopy = synchronized(userWords) { HashMap(userWords) }
+
         val buckets = ArrayList<List<String>>(2)
-        byInitial[prefix[0]]?.let { buckets.add(it) }
+        snap.byInitial[prefix[0]]?.let { buckets.add(it) }
 
         val expandedPrefix = if (prefix[0] in UEY_VOWELS) "ئ$prefix" else null
         if (expandedPrefix != null) {
-            byInitial['ئ']?.let { buckets.add(it) }
+            snap.byInitial['ئ']?.let { buckets.add(it) }
         }
 
         val nk = if (fuzzy) normalizeVowels(prefix) else null
@@ -101,19 +204,20 @@ class UyghurDictionary(context: Context) {
         val scored = HashMap<String, Int>(96)
 
         for (bucket in buckets) {
-            val target = if (bucket === byInitial['ئ'] && expandedPrefix != null) expandedPrefix else prefix
+            val target = if (bucket === snap.byInitial['ئ'] && expandedPrefix != null) expandedPrefix else prefix
             for (word in bucket) {
-                val user = userWords[word] ?: 0
-                val freq = words[word] ?: 1
+                val user = userCopy[word] ?: 0
+                val freq = snap.words[word] ?: 1
+                val ctxBonus = if (contextBoost.isNotEmpty() && word in contextBoost) CONTEXT_BONUS else 0
                 val score = when {
-                    word == target -> 10_000 + user * 100 + freq
-                    word.startsWith(target) -> user * 60 + freq - word.length
-                    nk != null && normalizeVowels(word) == nk -> 6_000 + user * 80 + freq
-                    nk != null && normalizeVowels(word).startsWith(nk) -> user * 45 + freq - word.length - 60
+                    word == target -> 10_000 + ctxBonus + user * 100 + freq
+                    word.startsWith(target) -> ctxBonus + user * 60 + freq - word.length
+                    nk != null && normalizeVowels(word) == nk -> 6_000 + ctxBonus + user * 80 + freq
+                    nk != null && normalizeVowels(word).startsWith(nk) -> ctxBonus + user * 45 + freq - word.length - 60
                     noMedialHamzaPrefix != null && stripMedialHamza(word).startsWith(noMedialHamzaPrefix) ->
-                        user * 35 + freq - word.length - 220
+                        ctxBonus + user * 35 + freq - word.length - 220
                     nkNoMedialHamza != null && normalizeVowels(stripMedialHamza(word)).startsWith(nkNoMedialHamza) ->
-                        user * 30 + freq - word.length - 320
+                        ctxBonus + user * 30 + freq - word.length - 320
                     else -> continue
                 }
                 val prev = scored[word]
@@ -121,9 +225,10 @@ class UyghurDictionary(context: Context) {
             }
         }
 
-        for ((word, count) in userWords) {
+        for ((word, count) in userCopy) {
             if (word.startsWith(prefix) && !scored.containsKey(word)) {
-                scored[word] = (if (word == prefix) 10_000 else 0) + count * 120
+                val ctxBonus = if (contextBoost.isNotEmpty() && word in contextBoost) CONTEXT_BONUS else 0
+                scored[word] = (if (word == prefix) 10_000 else 0) + ctxBonus + count * 120
             }
         }
 
@@ -133,11 +238,12 @@ class UyghurDictionary(context: Context) {
     /** Edit-distance correction, only used when no prefix candidates exist. */
     fun corrections(word: String, limit: Int = 4): List<String> {
         if (word.length < 3) return emptyList()
+        val snap = snapshot
         val maxDistance = if (word.length >= 6) 2 else 1
         val scored = ArrayList<Pair<String, Int>>()
-        val bucket = byInitial[word[0]] ?: return emptyList()
+        val bucket = snap.byInitial[word[0]] ?: return emptyList()
         for (candidate in bucket) {
-            val freq = words[candidate] ?: 1
+            val freq = snap.words[candidate] ?: 1
             if (kotlin.math.abs(candidate.length - word.length) > maxDistance) continue
             val distance = editDistance(word, candidate, maxDistance)
             if (distance in 1..maxDistance) {
@@ -175,21 +281,27 @@ class UyghurDictionary(context: Context) {
         return prev[b.length]
     }
 
-    fun topWords(limit: Int): List<String> = frequent.take(limit)
+    fun topWords(limit: Int): List<String> = snapshot.frequent.take(limit)
 
     fun learn(word: String) {
         if (word.length < 2) return
-        val next = (userWords[word] ?: 0) + 1
-        userWords[word] = next
+        val next = synchronized(userWords) {
+            val v = (userWords[word] ?: 0) + 1
+            userWords[word] = v
+            v
+        }
         prefs.edit().putInt(word, next).apply()
     }
 
     fun clearUser() {
-        userWords.clear()
+        synchronized(userWords) {
+            userWords.clear()
+        }
         prefs.edit().clear().apply()
     }
 
     companion object {
+        private const val CONTEXT_BONUS = 1500
         private val UEY_VOWELS = setOf('ا', 'ە', 'ى', 'و', 'ۇ', 'ۆ', 'ۈ', 'ې')
     }
 }

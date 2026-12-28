@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -160,7 +161,7 @@ class KeyboardView @JvmOverloads constructor(
     private val baseNumRowHeight = dp(38f)
     private val sidePadding = dp(4f)
     private val topBottomPad = dp(6f)
-    private val corner = dp(7.5f)
+    private val corner = dp(10f)
     private val shadowOffset = dp(1.5f)
 
     init {
@@ -206,12 +207,26 @@ class KeyboardView @JvmOverloads constructor(
             val isPressed = key == pressedKey
             val shiftActive = key.code == KeyDef.CODE_SHIFT && (shifted || capsLock)
             val isEnter = key.code == KeyDef.CODE_ENTER
+            val isSpace = key.code == KeyDef.CODE_SPACE
+
+            // Subtle tactile press inset so pressed keys feel springy without layout jitter
+            val drawRect = if (isPressed) {
+                val inset = dp(1.2f)
+                RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset * 0.4f)
+            } else {
+                rect
+            }
 
             // Bottom subtle elevation shadow
-            val shadowRect = RectF(rect.left, rect.top + shadowOffset, rect.right, rect.bottom + shadowOffset)
-            shadowPaint.color = palette.keyShadow
-            val keyRadius = if (isEnter) dp(12f) else corner
-            canvas.drawRoundRect(shadowRect, keyRadius, keyRadius, shadowPaint)
+            val keyRadius = when {
+                isEnter || isSpace -> (drawRect.height() / 2f).coerceAtMost(dp(22f))
+                else -> corner
+            }
+            if (!isPressed) {
+                val shadowRect = RectF(drawRect.left, drawRect.top + shadowOffset, drawRect.right, drawRect.bottom + shadowOffset)
+                shadowPaint.color = palette.keyShadow
+                canvas.drawRoundRect(shadowRect, keyRadius, keyRadius, shadowPaint)
+            }
 
             // Key body fill
             fillPaint.color = when {
@@ -220,10 +235,10 @@ class KeyboardView @JvmOverloads constructor(
                 isPressed -> palette.specialKeyPressed
                 isEnter -> palette.accent
                 shiftActive -> palette.accent
-                !key.isText && key.code != KeyDef.CODE_SPACE -> palette.specialKey
+                !key.isText && !isSpace -> palette.specialKey
                 else -> palette.key
             }
-            canvas.drawRoundRect(rect, keyRadius, keyRadius, fillPaint)
+            canvas.drawRoundRect(drawRect, keyRadius, keyRadius, fillPaint)
 
             val fgColor = when {
                 isEnter -> palette.accentOnSurface
@@ -387,7 +402,17 @@ class KeyboardView @JvmOverloads constructor(
         if (popup.isShowing) {
             popup.update(px, py, pw, ph)
         } else if (windowToken != null) {
+            tv.scaleX = 0.86f
+            tv.scaleY = 0.86f
+            tv.alpha = 0.25f
             popup.showAtLocation(this, Gravity.NO_GRAVITY, px, py)
+            tv.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .alpha(1f)
+                .setDuration(85L)
+                .setInterpolator(OvershootInterpolator(1.3f))
+                .start()
         }
     }
 

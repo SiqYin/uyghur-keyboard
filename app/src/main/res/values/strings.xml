@@ -108,4 +108,15 @@
     <string name="notification_permission_message">Allow notifications so Anar Keyboard can alert you when a new release is available.</string>
     <string name="grant_permission">Allow</string>
     <string name="i_do_not_need_it">Not Now</string>
+
+    <string name="settings_dynamic_color">Material You Dynamic Colors</string>
+    <string name="settings_dynamic_color_desc">Match system wallpaper colors on Android 12+; turn off to use the signature Anar Pomegranate Crimson theme</string>
+    <string name="settings_section_ecosystem">Anar Ecosystem</string>
+    <string name="ecosystem_motto">“Anar” (阿那礼 / ئانار) means pomegranate — symbolizing that China’s 56 ethnic groups are held tightly together like pomegranate seeds.</string>
+    <string name="ecosystem_dict_title">Anar Uyghur-Chinese Dictionary</string>
+    <string name="ecosystem_dict_desc">Offline bidirectional dictionary (713,628 entries, English search), color-coded morphology &amp; inflection tables, UEY ⇄ ULY converter, and Index-Translate.</string>
+    <string name="ecosystem_lexicon_stats">Bundled shared lexicon: 231,700 words · 77,000 phrase rules</string>
+    <string name="ecosystem_open_dict">Open Dictionary</string>
+    <string name="ecosystem_download_dict">Get Dictionary</string>
+    <string name="ecosystem_github">GitHub</string>
 </resources>

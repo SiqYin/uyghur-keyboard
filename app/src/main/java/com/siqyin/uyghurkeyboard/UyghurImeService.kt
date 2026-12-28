@@ -13,9 +13,12 @@ import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.transition.ChangeBounds
 import android.transition.Fade
 import android.transition.TransitionManager
+import android.transition.TransitionSet
 import android.util.TypedValue
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -101,13 +104,15 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         store = SettingsStore(this)
         dictionary = UyghurDictionary(this)
         clipboardStore = ClipboardStore(this)
-        logic = InputLogic(dictionary, this)
+        logic = InputLogic(dictionary, this).apply {
+            contextWordsProvider = { contextWords.toList() }
+        }
         KenLmScorer.loadAsync(this)
         setupClipboardListener()
     }
 
     override fun onCreateInputView(): View {
-        val pal = AppTheme.palette(this, store.themeMode)
+        val pal = AppTheme.palette(this, store.themeMode, store.useDynamicColor)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -391,7 +396,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
     }
 
     private fun applyThemeAndPrefs() {
-        val pal = AppTheme.palette(this, store.themeMode)
+        val pal = AppTheme.palette(this, store.themeMode, store.useDynamicColor)
         rootLayout?.setBackgroundColor(pal.background)
         toolbar?.applyPalette(pal)
         keyboard?.apply {
@@ -463,7 +468,14 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
     private fun showActivePanel() {
         bodyContainer?.let { bc ->
-            TransitionManager.beginDelayedTransition(bc, Fade().apply { duration = 80L })
+            val transition = TransitionSet().apply {
+                ordering = TransitionSet.ORDERING_TOGETHER
+                addTransition(Fade(Fade.IN or Fade.OUT))
+                addTransition(ChangeBounds())
+                duration = 150L
+                interpolator = FastOutSlowInInterpolator()
+            }
+            TransitionManager.beginDelayedTransition(bc, transition)
         }
         if (candidatesExpanded && lastCandidates.isNotEmpty()) {
             keyboard?.visibility = View.GONE
@@ -651,28 +663,48 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             return
         }
         if (suppressPredictionsForTools || !store.nextWordPrediction || screen != Screen.UYGHUR ||
-            !KenLmScorer.isReady() || contextWords.isEmpty() || page != Page.LETTERS
+            contextWords.isEmpty() || page != Page.LETTERS
         ) {
             tb.showTools()
             return
         }
-        val pool = dictionary.topWords(2500)
-        val preds = KenLmScorer.predict(contextWords.toList(), pool).take(8)
-        if (preds.isEmpty()) {
+        val ctxList = contextWords.toList()
+        val combined = LinkedHashSet<String>(8)
+        // 1. Phrase / idiom / collocation predictions from Anar Dictionary (instant, even offline before KenLM loads)
+        val phrasePreds = dictionary.phrasePredictions(ctxList, limit = 6)
+        phrasePreds.take(5).forEach { combined.add(it) }
+        // 2. Blend with KenLM neural character-level n-gram predictions
+        if (KenLmScorer.isReady() && combined.size < 8) {
+            val pool = dictionary.topWords(2500)
+            KenLmScorer.predict(ctxList, pool).forEach { pair ->
+                combined.add(pair.first)
+                if (combined.size >= 8) return@forEach
+            }
+        }
+        // Fill remaining slots from phrase table if any
+        if (combined.size < 8) {
+            phrasePreds.forEach {
+                combined.add(it)
+                if (combined.size >= 8) return@forEach
+            }
+        }
+        if (combined.isEmpty()) {
             tb.showTools()
         } else {
-            val words = preds.map { pair ->
-                if (scriptUly) Transliterator.toLatin(pair.first) else pair.first
+            val words = combined.map { uey ->
+                if (scriptUly) Transliterator.toLatin(uey) else uey
             }
             tb.showPredictions(words)
         }
     }
 
     private fun commitPrediction(displayWord: String) {
-        val ueyWord = if (scriptUly) Transliterator.toUyghur(displayWord) else displayWord
+        val ueyText = if (scriptUly) Transliterator.toUyghur(displayWord) else displayWord
         logic.ensureLeadingSpaceForIdle()
         currentInputConnection?.commitText("$displayWord ", 1)
-        contextWords.addLast(ueyWord)
+        ueyText.split(' ').filter { it.isNotBlank() }.forEach { w ->
+            contextWords.addLast(w)
+        }
         while (contextWords.size > 4) contextWords.removeFirst()
         suppressPredictionsForTools = false
         syncToolbar()
@@ -681,7 +713,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
 
     private fun renderExpandedGrid(items: List<Candidate>) {
         val rv = expandedCandidatesGrid ?: return
-        val pal = AppTheme.palette(this, store.themeMode)
+        val pal = AppTheme.palette(this, store.themeMode, store.useDynamicColor)
         rv.adapter = object : RecyclerView.Adapter<CandGridVH>() {
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CandGridVH {
                 val tv = TextView(parent.context).apply {

@@ -34,6 +34,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.google.android.material.R as MaterialR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -49,6 +50,7 @@ import com.siqyin.uyghurkeyboard.ui.ContinuousSegmentSlider
 import com.siqyin.uyghurkeyboard.ui.FontOption
 import com.siqyin.uyghurkeyboard.ui.Fonts
 import com.siqyin.uyghurkeyboard.ui.PillSegmentedToggle
+import com.siqyin.uyghurkeyboard.ui.attachSpringPressEffect
 import com.siqyin.uyghurkeyboard.update.UpdateChecker
 import com.siqyin.uyghurkeyboard.update.UpdateNotifier
 import java.util.concurrent.Executors
@@ -72,7 +74,7 @@ class SettingsActivity : AppCompatActivity() {
 
     // Stateful controls synced on Reset to Defaults
     private lateinit var layoutToggle: PillSegmentedToggle
-    private lateinit var themeSlider: ContinuousSegmentSlider
+    private lateinit var themeToggle: PillSegmentedToggle
     private lateinit var heightSlider: ContinuousSegmentSlider
     private lateinit var fontNameView: TextView
     private lateinit var fontPreviewView: TextView
@@ -91,7 +93,9 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         store = SettingsStore(this)
         AppTheme.apply(store.themeMode)
-        DynamicColors.applyToActivityIfAvailable(this)
+        if (store.useDynamicColor) {
+            DynamicColors.applyToActivityIfAvailable(this)
+        }
         super.onCreate(savedInstanceState)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -190,6 +194,10 @@ class SettingsActivity : AppCompatActivity() {
         mainContainer.addView(makeSectionHeader(R.string.settings_section_feedback))
         mainContainer.addView(buildFeedbackCard())
 
+        // Section: Anar Ecosystem (companion app linkage)
+        mainContainer.addView(makeSectionHeader(R.string.settings_section_ecosystem))
+        mainContainer.addView(buildEcosystemCard())
+
         // Section: Updates
         mainContainer.addView(makeSectionHeader(R.string.settings_section_updates))
         mainContainer.addView(buildUpdatesCard())
@@ -208,6 +216,21 @@ class SettingsActivity : AppCompatActivity() {
         }
         mainContainer.addView(footer)
 
+        // Subtle staggered Material You entrance animation across cards
+        val interpolator = FastOutSlowInInterpolator()
+        for (i in 0 until mainContainer.childCount) {
+            val child = mainContainer.getChildAt(i)
+            child.alpha = 0f
+            child.translationY = dp(16).toFloat()
+            child.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay((i * 28L).coerceAtMost(280L))
+                .setDuration(260L)
+                .setInterpolator(interpolator)
+                .start()
+        }
+
         rootScroll.addView(mainContainer)
         setContentView(rootScroll)
     }
@@ -221,10 +244,11 @@ class SettingsActivity : AppCompatActivity() {
 
         val icon = ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher_round)
-            val sz = dp(52)
+            val sz = dp(56)
             layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
                 marginEnd = dp(14)
             }
+            attachSpringPressEffect(0.92f)
         }
         header.addView(icon)
 
@@ -337,6 +361,8 @@ class SettingsActivity : AppCompatActivity() {
         ).apply {
             text = getString(R.string.settings_open_ime_settings)
             isAllCaps = false
+            cornerRadius = dp(999)
+            attachSpringPressEffect()
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(8)
             }
@@ -349,6 +375,8 @@ class SettingsActivity : AppCompatActivity() {
         btnSwitchIme = MaterialButton(this).apply {
             text = getString(R.string.settings_switch_ime)
             isAllCaps = false
+            cornerRadius = dp(999)
+            attachSpringPressEffect()
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(8)
             }
@@ -464,13 +492,13 @@ class SettingsActivity : AppCompatActivity() {
     private fun buildAppearanceCard(): MaterialCardView {
         val (card, body) = makeCard()
 
-        // 1. Theme Continuous Slider (4 invisible backend segments)
+        // 1. Theme Bouncy Pill Selector (4 options matching Anar Dictionary)
         val themeBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(6))
+            setPadding(dp(16), dp(14), dp(16), dp(12))
         }
         themeBox.addView(makeFieldLabel(R.string.settings_theme))
-        themeSlider = ContinuousSegmentSlider(this).apply {
+        themeToggle = PillSegmentedToggle(this).apply {
             val labels = listOf(
                 getString(R.string.settings_theme_system),
                 getString(R.string.settings_theme_light),
@@ -478,8 +506,8 @@ class SettingsActivity : AppCompatActivity() {
                 getString(R.string.settings_theme_eyecare)
             )
             val currentIdx = SettingsStore.THEME_MODES.indexOf(store.themeMode).coerceAtLeast(0)
-            setSegments(labels, currentIdx, animate = false)
-            onSegmentChanged = { idx ->
+            setOptions(labels, currentIdx, animate = false)
+            onSelectionChanged = { idx ->
                 val mode = SettingsStore.THEME_MODES[idx]
                 if (store.themeMode != mode) {
                     store.themeMode = mode
@@ -488,7 +516,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         themeBox.addView(
-            themeSlider,
+            themeToggle,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -496,6 +524,22 @@ class SettingsActivity : AppCompatActivity() {
         )
         body.addView(themeBox)
         body.addView(makeDivider())
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            addSwitchRow(
+                body,
+                R.string.settings_dynamic_color,
+                R.string.settings_dynamic_color_desc,
+                getter = { store.useDynamicColor },
+                setter = { enabled ->
+                    if (store.useDynamicColor != enabled) {
+                        store.useDynamicColor = enabled
+                        recreate()
+                    }
+                }
+            )
+            body.addView(makeDivider())
+        }
 
         // 2. Display Font Picker Row with Live Preview
         val fontRow = LinearLayout(this).apply {
@@ -677,6 +721,101 @@ class SettingsActivity : AppCompatActivity() {
         return card
     }
 
+    private fun buildEcosystemCard(): MaterialCardView {
+        val (card, body) = makeCard()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+
+        val motto = TextView(this).apply {
+            text = getString(R.string.ecosystem_motto)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextColor(AnarColorTokens.resolveOnPrimaryContainer(context))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14).toFloat()
+                setColor(ColorUtils.setAlphaComponent(AnarColorTokens.resolvePrimaryContainer(context), 185))
+            }
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        col.addView(motto)
+
+        val dictTitle = TextView(this).apply {
+            text = getString(R.string.ecosystem_dict_title)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(AnarColorTokens.resolveOnSurface(context))
+            setPadding(0, dp(12), 0, dp(4))
+        }
+        col.addView(dictTitle)
+
+        val dictDesc = TextView(this).apply {
+            text = getString(R.string.ecosystem_dict_desc)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(AnarColorTokens.resolveOnSurfaceVariant(context))
+        }
+        col.addView(dictDesc)
+
+        val stats = TextView(this).apply {
+            text = getString(R.string.ecosystem_lexicon_stats)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(AnarColorTokens.resolveSecondary(context))
+            setPadding(0, dp(6), 0, dp(12))
+        }
+        col.addView(stats)
+
+        val dictInstalled = packageManager.getLaunchIntentForPackage(ANAR_DICT_PACKAGE) != null
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        val btnOpenOrGet = MaterialButton(this).apply {
+            text = getString(
+                if (dictInstalled) R.string.ecosystem_open_dict else R.string.ecosystem_download_dict
+            )
+            isAllCaps = false
+            cornerRadius = dp(999)
+            attachSpringPressEffect()
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener {
+                val launch = packageManager.getLaunchIntentForPackage(ANAR_DICT_PACKAGE)
+                if (launch != null) {
+                    runCatching { startActivity(launch) }
+                } else {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ANAR_DICT_RELEASE_URL)))
+                    }
+                }
+            }
+        }
+        btnRow.addView(btnOpenOrGet)
+
+        val btnGithub = MaterialButton(
+            this,
+            null,
+            MaterialR.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = getString(R.string.ecosystem_github)
+            isAllCaps = false
+            cornerRadius = dp(999)
+            attachSpringPressEffect()
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f)
+            setOnClickListener {
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ANAR_DICT_REPO_URL)))
+                }
+            }
+        }
+        btnRow.addView(btnGithub)
+        col.addView(btnRow)
+        body.addView(col)
+        return card
+    }
+
     private fun buildUpdatesCard(): MaterialCardView {
         val (card, body) = makeCard()
         addSwitchRow(
@@ -698,6 +837,8 @@ class SettingsActivity : AppCompatActivity() {
         ).apply {
             text = getString(R.string.settings_check_updates_now)
             isAllCaps = false
+            cornerRadius = dp(999)
+            attachSpringPressEffect()
             setOnClickListener { runManualUpdateCheck(this) }
         }
         btnWrap.addView(
@@ -851,6 +992,8 @@ class SettingsActivity : AppCompatActivity() {
         ).apply {
             text = getString(R.string.settings_clear_user_dict)
             isAllCaps = false
+            cornerRadius = dp(999)
+            attachSpringPressEffect()
             setOnClickListener { confirmClearDict() }
         }
         col.addView(
@@ -873,6 +1016,8 @@ class SettingsActivity : AppCompatActivity() {
         ).apply {
             text = getString(R.string.settings_reset_defaults)
             isAllCaps = false
+            cornerRadius = dp(999)
+            attachSpringPressEffect()
             setTextColor(errorColor)
             strokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(errorColor, 140))
             layoutParams = LinearLayout.LayoutParams(
@@ -983,6 +1128,7 @@ class SettingsActivity : AppCompatActivity() {
             .setMessage(R.string.settings_reset_confirm_msg)
             .setPositiveButton(R.string.dialog_confirm) { _, _ ->
                 val prevTheme = store.themeMode
+                val prevDynamic = store.useDynamicColor
                 store.resetToDefaults()
 
                 // Smoothly animate controls back to factory defaults
@@ -991,7 +1137,7 @@ class SettingsActivity : AppCompatActivity() {
                     animate = true,
                     notify = false
                 )
-                themeSlider.setSelectedIndex(
+                themeToggle.setSelectedIndex(
                     SettingsStore.THEME_MODES.indexOf(store.themeMode).coerceAtLeast(0),
                     animate = true,
                     notify = false
@@ -1012,6 +1158,8 @@ class SettingsActivity : AppCompatActivity() {
 
                 if (prevTheme != store.themeMode) {
                     AppTheme.apply(store.themeMode)
+                } else if (prevDynamic != store.useDynamicColor) {
+                    recreate()
                 }
                 Snackbar.make(rootScroll, R.string.settings_reset_done, Snackbar.LENGTH_SHORT).show()
             }
@@ -1029,14 +1177,14 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun makeCard(topMarginDp: Int = 0, bottomMarginDp: Int = 4): Pair<MaterialCardView, LinearLayout> {
         val card = MaterialCardView(this).apply {
-            radius = dp(20).toFloat()
+            radius = dp(22).toFloat()
             cardElevation = 0f
             strokeWidth = dp(1)
             setStrokeColor(
                 ColorStateList.valueOf(
                     ColorUtils.setAlphaComponent(
                         AnarColorTokens.resolveOutlineVariant(context),
-                        110
+                        95
                     )
                 )
             )
@@ -1152,5 +1300,8 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         private const val REQ_POST_NOTIFICATIONS = 1001
+        private const val ANAR_DICT_PACKAGE = "com.siqyin.anardictionary"
+        private const val ANAR_DICT_REPO_URL = "https://github.com/SiqYin/anar-dictionary"
+        private const val ANAR_DICT_RELEASE_URL = "https://github.com/SiqYin/anar-dictionary/releases/latest"
     }
 }

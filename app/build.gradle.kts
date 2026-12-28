@@ -12,8 +12,8 @@ android {
         applicationId = "com.siqyin.uyghurkeyboard"
         minSdk = 23
         targetSdk = 34
-        versionCode = 14
-        versionName = "2.0.3"
+        versionCode = 15
+        versionName = "2.1.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

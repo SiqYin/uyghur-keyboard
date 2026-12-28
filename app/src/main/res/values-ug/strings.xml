@@ -107,4 +107,15 @@
     <string name="notification_permission_message">يېڭى نەشرى چىققاندا ۋاقتىدا خەۋەر قىلىش ئۈچۈن ئۇقتۇرۇش رۇخسىتى بېرىڭ.</string>
     <string name="grant_permission">رۇخسەت قىلىش</string>
     <string name="i_do_not_need_it">ھازىر لازىم ئەمەس</string>
+
+    <string name="settings_dynamic_color">Material You رەڭ ماسلاشتۇرۇش</string>
+    <string name="settings_dynamic_color_desc">Android 12+ تېلېفونىدا تام رەسىم رەڭگىگە ئەگىشىدۇ؛ ئېتىلسە ئانار قىزىل تېمىسى ئىشلىتىلىدۇ</string>
+    <string name="settings_section_ecosystem">ئانار ئېكولوگىيىسى</string>
+    <string name="ecosystem_motto">«ئانار» (Anar / 阿那礼) — «جۇڭگودىكى 56 مىللەت ئانار دانىسىدەك زىچ ئۇيۇشۇپ بىرگە تۇرىدۇ» دېگەن مەنىدىن ئېلىنغان.</string>
+    <string name="ecosystem_dict_title">ئانار ئۇيغۇرچە-خەنزۇچە لۇغەت</string>
+    <string name="ecosystem_dict_desc">713,628 سۆزلۈك تورسىز قوش يۆنىلىشلىك لۇغەت (ئىنگلىزچە ئىزدەش، رەڭلىك مورفېما ۋە تۈرلىنىش جەدۋىلى، ئەنئەنىۋى/لاتىن ئايلاندۇرۇش، Index-Translate تەرجىمىسى).</string>
+    <string name="ecosystem_lexicon_stats">ئورتاق سۆز ئامبىرى: 231,700 سۆز · 77,000 سۆز بىرىكمىسى قائىدىسى</string>
+    <string name="ecosystem_open_dict">لۇغەتنى ئېچىش</string>
+    <string name="ecosystem_download_dict">لۇغەتنى چۈشۈرۈش</string>
+    <string name="ecosystem_github">GitHub</string>
 </resources>

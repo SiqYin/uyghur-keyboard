@@ -14,6 +14,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.OvershootInterpolator
 import androidx.appcompat.R as AppCompatR
 import androidx.core.graphics.ColorUtils
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -23,43 +24,83 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Material You theme-aware color resolution helper shared by Anar Keyboard settings controls.
+ * Material You theme-aware color resolution helper aligned with Anar Dictionary's
+ * Pomegranate Crimson + Warm Parchment palette when dynamic colors are disabled.
  */
 object AnarColorTokens {
 
     fun resolvePrimary(context: Context): Int =
-        MaterialColors.getColor(context, AppCompatR.attr.colorPrimary, Color.parseColor("#3B6939"))
+        MaterialColors.getColor(context, AppCompatR.attr.colorPrimary, Color.parseColor("#B8332A"))
 
     fun resolveOnPrimary(context: Context): Int =
         MaterialColors.getColor(context, MaterialR.attr.colorOnPrimary, Color.WHITE)
 
     fun resolvePrimaryContainer(context: Context): Int =
-        MaterialColors.getColor(context, MaterialR.attr.colorPrimaryContainer, Color.parseColor("#BCEFB3"))
+        MaterialColors.getColor(context, MaterialR.attr.colorPrimaryContainer, Color.parseColor("#FFDAD5"))
 
     fun resolveOnPrimaryContainer(context: Context): Int =
-        MaterialColors.getColor(context, MaterialR.attr.colorOnPrimaryContainer, Color.parseColor("#002204"))
+        MaterialColors.getColor(context, MaterialR.attr.colorOnPrimaryContainer, Color.parseColor("#410002"))
+
+    fun resolveSecondary(context: Context): Int =
+        MaterialColors.getColor(context, MaterialR.attr.colorSecondary, Color.parseColor("#1F6E6C"))
+
+    fun resolveSecondaryContainer(context: Context): Int =
+        MaterialColors.getColor(context, MaterialR.attr.colorSecondaryContainer, Color.parseColor("#D0ECEA"))
+
+    fun resolveOnSecondaryContainer(context: Context): Int =
+        MaterialColors.getColor(context, MaterialR.attr.colorOnSecondaryContainer, Color.parseColor("#00201F"))
 
     fun resolveSurfaceContainer(context: Context): Int =
-        MaterialColors.getColor(context, MaterialR.attr.colorSurfaceContainer, Color.parseColor("#ECEEE8"))
+        MaterialColors.getColor(context, MaterialR.attr.colorSurfaceContainer, Color.parseColor("#F0E9DF"))
 
     fun resolveSurfaceContainerHigh(context: Context): Int =
-        MaterialColors.getColor(context, MaterialR.attr.colorSurfaceContainerHigh, Color.parseColor("#E6E8E2"))
+        MaterialColors.getColor(context, MaterialR.attr.colorSurfaceContainerHigh, Color.parseColor("#E9E0D5"))
 
     fun resolveSurfaceContainerLow(context: Context): Int =
-        MaterialColors.getColor(context, MaterialR.attr.colorSurfaceContainerLow, Color.parseColor("#F5F6F0"))
+        MaterialColors.getColor(context, MaterialR.attr.colorSurfaceContainerLow, Color.parseColor("#FAF7F2"))
 
     fun resolveOnSurface(context: Context): Int =
-        MaterialColors.getColor(context, MaterialR.attr.colorOnSurface, Color.parseColor("#191C18"))
+        MaterialColors.getColor(context, MaterialR.attr.colorOnSurface, Color.parseColor("#1E1B18"))
 
     fun resolveOnSurfaceVariant(context: Context): Int =
-        MaterialColors.getColor(context, MaterialR.attr.colorOnSurfaceVariant, Color.parseColor("#43483F"))
+        MaterialColors.getColor(context, MaterialR.attr.colorOnSurfaceVariant, Color.parseColor("#534B42"))
 
     fun resolveOutlineVariant(context: Context): Int =
-        MaterialColors.getColor(context, MaterialR.attr.colorOutlineVariant, Color.parseColor("#C3C8BC"))
+        MaterialColors.getColor(context, MaterialR.attr.colorOutlineVariant, Color.parseColor("#D5CCC0"))
 }
 
 /**
- * Capsule-shaped two-way segmented toggle with smooth sliding pill thumb animation and touch drag.
+ * Adds a tactile spring press-down / overshoot-release micro-animation to any interactive view.
+ */
+@SuppressLint("ClickableViewAccessibility")
+fun View.attachSpringPressEffect(pressedScale: Float = 0.96f) {
+    setOnTouchListener { v, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                v.animate()
+                    .scaleX(pressedScale)
+                    .scaleY(pressedScale)
+                    .setDuration(90L)
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .start()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                v.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(220L)
+                    .setInterpolator(OvershootInterpolator(1.6f))
+                    .start()
+            }
+        }
+        false
+    }
+}
+
+/**
+ * Expressive Material You pill segmented selector supporting 2..5 options.
+ * Features a sliding tonal bubble (`primaryContainer`) with bouncy spring overshoot
+ * matching Anar Dictionary's `AnimatedPillSelector`, plus tap and drag gestures.
  */
 class PillSegmentedToggle @JvmOverloads constructor(
     context: Context,
@@ -67,24 +108,14 @@ class PillSegmentedToggle @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    var leftLabel: String = ""
-        set(value) {
-            field = value
-            invalidate()
-        }
-
-    var rightLabel: String = ""
-        set(value) {
-            field = value
-            invalidate()
-        }
+    private var options: List<String> = listOf("", "")
 
     var selectedIndex: Int = 0
         private set
 
     var onSelectionChanged: ((Int) -> Unit)? = null
 
-    private var visualPosition: Float = 0f // 0f = left, 1f = right
+    private var visualPosition: Float = 0f // 0f .. (options.size - 1)
     private var animator: ValueAnimator? = null
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
@@ -117,22 +148,28 @@ class PillSegmentedToggle @JvmOverloads constructor(
     fun refreshThemeColors() {
         val track = AnarColorTokens.resolveSurfaceContainerHigh(context)
         val outline = AnarColorTokens.resolveOutlineVariant(context)
-        val primary = AnarColorTokens.resolvePrimary(context)
+        val pill = AnarColorTokens.resolvePrimaryContainer(context)
         bgPaint.color = track
-        borderPaint.color = ColorUtils.setAlphaComponent(outline, 110)
-        pillPaint.color = primary
-        pillShadowPaint.color = ColorUtils.setAlphaComponent(primary, 38)
+        borderPaint.color = ColorUtils.setAlphaComponent(outline, 90)
+        pillPaint.color = pill
+        pillShadowPaint.color = ColorUtils.setAlphaComponent(AnarColorTokens.resolvePrimary(context), 34)
         invalidate()
     }
 
     fun setOptions(left: String, right: String, index: Int, animate: Boolean = false) {
-        leftLabel = left
-        rightLabel = right
+        setOptions(listOf(left, right), index, animate)
+    }
+
+    fun setOptions(labels: List<String>, index: Int, animate: Boolean = false) {
+        if (labels.isEmpty()) return
+        options = labels
+        textPaint.textSize = if (labels.size >= 4) sp(12.2f) else sp(14f)
         setSelectedIndex(index, animate = animate, notify = false)
     }
 
     fun setSelectedIndex(index: Int, animate: Boolean = true, notify: Boolean = false) {
-        val clamped = index.coerceIn(0, 1)
+        val maxIdx = (options.size - 1).coerceAtLeast(0)
+        val clamped = index.coerceIn(0, maxIdx)
         val changed = clamped != selectedIndex
         selectedIndex = clamped
         val target = clamped.toFloat()
@@ -156,8 +193,8 @@ class PillSegmentedToggle @JvmOverloads constructor(
             return
         }
         animator = ValueAnimator.ofFloat(visualPosition, target).apply {
-            duration = 240L
-            interpolator = FastOutSlowInInterpolator()
+            duration = 280L
+            interpolator = OvershootInterpolator(1.15f)
             addUpdateListener { anim ->
                 visualPosition = anim.animatedValue as Float
                 invalidate()
@@ -167,7 +204,7 @@ class PillSegmentedToggle @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val desiredH = dp(52f).roundToInt()
+        val desiredH = dp(50f).roundToInt()
         val w = resolveSize(dp(300f).roundToInt(), widthMeasureSpec)
         val h = resolveSize(desiredH, heightMeasureSpec)
         setMeasuredDimension(w, h)
@@ -177,7 +214,8 @@ class PillSegmentedToggle @JvmOverloads constructor(
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
+        val count = options.size
+        if (w <= 0f || h <= 0f || count == 0) return
 
         val pad = dp(4f)
         val outerRadius = h / 2f
@@ -186,8 +224,10 @@ class PillSegmentedToggle @JvmOverloads constructor(
         canvas.drawRoundRect(bgRect, outerRadius, outerRadius, borderPaint)
 
         val innerW = (w - pad * 2f).coerceAtLeast(0f)
-        val segW = innerW / 2f
-        val pillLeft = pad + segW * visualPosition.coerceIn(0f, 1f)
+        val segW = innerW / count.toFloat()
+        val maxPos = (count - 1).toFloat()
+        val clampedPos = visualPosition.coerceIn(0f, maxPos)
+        val pillLeft = pad + segW * clampedPos
         val pillTop = pad
         val pillRight = pillLeft + segW
         val pillBottom = h - pad
@@ -199,26 +239,27 @@ class PillSegmentedToggle @JvmOverloads constructor(
         pillRect.set(pillLeft, pillTop, pillRight, pillBottom)
         canvas.drawRoundRect(pillRect, innerRadius, innerRadius, pillPaint)
 
-        val onPrimary = AnarColorTokens.resolveOnPrimary(context)
-        val onSurfaceVariant = AnarColorTokens.resolveOnSurfaceVariant(context)
-
+        val activeText = AnarColorTokens.resolveOnPrimaryContainer(context)
+        val idleText = AnarColorTokens.resolveOnSurfaceVariant(context)
         val fm = textPaint.fontMetrics
         val baseline = (h - fm.ascent - fm.descent) / 2f
 
-        val leftBlend = (1f - visualPosition).coerceIn(0f, 1f)
-        textPaint.color = ColorUtils.blendARGB(onSurfaceVariant, onPrimary, leftBlend)
-        textPaint.typeface = if (leftBlend >= 0.5f) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        canvas.drawText(leftLabel, pad + segW * 0.5f, baseline, textPaint)
-
-        val rightBlend = visualPosition.coerceIn(0f, 1f)
-        textPaint.color = ColorUtils.blendARGB(onSurfaceVariant, onPrimary, rightBlend)
-        textPaint.typeface = if (rightBlend >= 0.5f) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        canvas.drawText(rightLabel, pad + segW * 1.5f, baseline, textPaint)
+        for (i in 0 until count) {
+            val dist = abs(clampedPos - i.toFloat())
+            val blend = (1f - dist).coerceIn(0f, 1f)
+            textPaint.color = ColorUtils.blendARGB(idleText, activeText, blend)
+            textPaint.typeface = if (blend >= 0.5f) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            canvas.drawText(options[i], pad + segW * (i + 0.5f), baseline, textPaint)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val segW = (width - dp(8f)) / 2f
+        val count = options.size
+        if (count <= 1) return false
+        val maxPos = (count - 1).toFloat()
+        val segW = (width - dp(8f)) / count.toFloat()
+
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
@@ -242,7 +283,7 @@ class PillSegmentedToggle @JvmOverloads constructor(
                     }
                 }
                 if (isDragging && segW > 1f) {
-                    visualPosition = (startPos + dx / segW).coerceIn(0f, 1f)
+                    visualPosition = (startPos + dx / segW).coerceIn(0f, maxPos)
                     invalidate()
                 }
                 return true
@@ -250,9 +291,9 @@ class PillSegmentedToggle @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
                 val targetIndex = if (isDragging) {
-                    if (visualPosition >= 0.5f) 1 else 0
+                    visualPosition.roundToInt().coerceIn(0, count - 1)
                 } else {
-                    if (event.x >= width * 0.5f) 1 else 0
+                    (((event.x - dp(4f)) / segW).toInt()).coerceIn(0, count - 1)
                 }
                 val changed = targetIndex != selectedIndex
                 if (changed) {
@@ -275,7 +316,7 @@ class PillSegmentedToggle @JvmOverloads constructor(
 
 /**
  * Stepless continuous slider backed by N invisible equal backend segments.
- * Supports smooth drag across segments and 250ms interpolated animation when tapping labels or track.
+ * Supports smooth drag across segments, spring thumb scaling, and halo fade animations.
  */
 class ContinuousSegmentSlider @JvmOverloads constructor(
     context: Context,
@@ -290,8 +331,10 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
     var onSegmentChanged: ((Int) -> Unit)? = null
 
     private var visualPos: Float = 0f
-    private var isPressedTrack = false
+    private var thumbScale: Float = 1f
+    private var haloAlpha: Float = 0f
     private var animator: ValueAnimator? = null
+    private var pressAnimator: ValueAnimator? = null
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var downX = 0f
@@ -323,7 +366,7 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
         val outline = AnarColorTokens.resolveOutlineVariant(context)
         trackBgPaint.color = ColorUtils.setAlphaComponent(outline, 130)
         trackActivePaint.color = primary
-        haloPaint.color = ColorUtils.setAlphaComponent(primary, 42)
+        haloPaint.color = ColorUtils.setAlphaComponent(primary, 48)
         thumbPaint.color = primary
         thumbInnerPaint.color = onPrimary
         invalidate()
@@ -354,6 +397,25 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
         }
     }
 
+    private fun animatePressState(pressed: Boolean) {
+        pressAnimator?.cancel()
+        val startScale = thumbScale
+        val endScale = if (pressed) 1.24f else 1f
+        val startHalo = haloAlpha
+        val endHalo = if (pressed) 1f else 0f
+        pressAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (pressed) 130L else 240L
+            interpolator = if (pressed) FastOutSlowInInterpolator() else OvershootInterpolator(1.6f)
+            addUpdateListener { anim ->
+                val f = anim.animatedValue as Float
+                thumbScale = startScale + (endScale - startScale) * f
+                haloAlpha = (startHalo + (endHalo - startHalo) * f).coerceIn(0f, 1f)
+                invalidate()
+            }
+            start()
+        }
+    }
+
     private fun animateTo(target: Float) {
         animator?.cancel()
         if (abs(visualPos - target) < 0.001f) {
@@ -362,8 +424,8 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
             return
         }
         animator = ValueAnimator.ofFloat(visualPos, target).apply {
-            duration = 250L
-            interpolator = FastOutSlowInInterpolator()
+            duration = 260L
+            interpolator = OvershootInterpolator(0.95f)
             addUpdateListener { anim ->
                 visualPos = anim.animatedValue as Float
                 invalidate()
@@ -391,8 +453,8 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
 
         val trackCenterY = dp(22f)
         val trackH = dp(6f)
-        val thumbRadius = if (isPressedTrack) dp(11.5f) else dp(10f)
-        val haloRadius = dp(20f)
+        val thumbRadius = dp(10f) * thumbScale
+        val haloRadius = dp(20f) * (0.7f + 0.3f * haloAlpha)
 
         trackRect.set(trackStart, trackCenterY - trackH / 2f, trackEnd, trackCenterY + trackH / 2f)
         canvas.drawRoundRect(trackRect, trackH / 2f, trackH / 2f, trackBgPaint)
@@ -401,7 +463,8 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
         activeRect.set(trackStart, trackCenterY - trackH / 2f, thumbX, trackCenterY + trackH / 2f)
         canvas.drawRoundRect(activeRect, trackH / 2f, trackH / 2f, trackActivePaint)
 
-        if (isPressedTrack) {
+        if (haloAlpha > 0.01f) {
+            haloPaint.alpha = (48 * haloAlpha).roundToInt()
             canvas.drawCircle(thumbX, trackCenterY, haloRadius, haloPaint)
         }
         canvas.drawCircle(thumbX, trackCenterY, thumbRadius, thumbPaint)
@@ -444,8 +507,7 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
                 downX = event.x
                 downY = event.y
                 isDragging = false
-                isPressedTrack = true
-                invalidate()
+                animatePressState(true)
                 parent?.requestDisallowInterceptTouchEvent(false)
                 return true
             }
@@ -458,8 +520,7 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
                         animator?.cancel()
                         parent?.requestDisallowInterceptTouchEvent(true)
                     } else if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
-                        isPressedTrack = false
-                        invalidate()
+                        animatePressState(false)
                         parent?.requestDisallowInterceptTouchEvent(false)
                         return false
                     }
@@ -479,7 +540,7 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
-                isPressedTrack = false
+                animatePressState(false)
                 val targetIndex = indexFromPos(if (isDragging) visualPos else posFromX(event.x))
                 val changed = targetIndex != selectedIndex
                 if (changed) {
@@ -491,7 +552,7 @@ class ContinuousSegmentSlider @JvmOverloads constructor(
             }
             MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
-                isPressedTrack = false
+                animatePressState(false)
                 isDragging = false
                 setSelectedIndex(selectedIndex, animate = true, notify = false)
                 return true

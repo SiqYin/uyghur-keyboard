@@ -12,6 +12,11 @@ class SettingsStore(context: Context) {
         get() = prefs.getString("theme_mode", "system") ?: "system"
         set(value) { prefs.edit().putString("theme_mode", value).apply() }
 
+    /** Android 12+ wallpaper-based Material You dynamic color palette toggle. */
+    var useDynamicColor: Boolean
+        get() = prefs.getBoolean("use_dynamic_color", true)
+        set(value) { prefs.edit().putBoolean("use_dynamic_color", value).apply() }
+
     /** "uey" (Traditional Uyghur, default) or "uly" (Latin Uyghur). */
     var defaultLayout: String
         get() = prefs.getString("default_layout", "uey") ?: "uey"
@@ -96,6 +101,7 @@ class SettingsStore(context: Context) {
     fun resetToDefaults() {
         prefs.edit()
             .putString("theme_mode", "system")
+            .putBoolean("use_dynamic_color", true)
             .putString("default_layout", "uey")
             .putInt("keyboard_height_index", 2)
             .putString("font", "system")

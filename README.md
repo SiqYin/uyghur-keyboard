@@ -15,9 +15,20 @@
 
 ---
 
-Anar Keyboard is a lightweight Uyghur input method for Android. It supports both writing systems —
-traditional Uyghur (UEY, Arabic script) and Latin Uyghur (ULY) — as two independent keyboards.
-No ads, no analytics, no accounts, no network permission.
+> **Origin of the Name**: “**Anar**” (阿那礼 / ئانار / アナール) means **pomegranate** in Uyghur. Both this keyboard and its sister project [Anar Uyghur-Chinese Dictionary](https://github.com/SiqYin/anar-dictionary) carry this name to symbolize that **“China’s 56 ethnic groups are held tightly together like pomegranate seeds.”**
+
+Anar Keyboard is a lightweight, privacy-first Uyghur input method for Android featuring **Material You** design with fluid spring animations and full ecosystem integration with **Anar Dictionary**. It supports both writing systems — traditional Uyghur (UEY, Arabic script) and Latin Uyghur (ULY) — as two independent keyboards. No ads, no analytics, no accounts, no cloud typing.
+
+## Anar Ecosystem (Sister Project)
+
+- **[Anar Uyghur-Chinese Dictionary (`SiqYin/anar-dictionary`)](https://github.com/SiqYin/anar-dictionary)** · [Latest Release APK](https://github.com/SiqYin/anar-dictionary/releases/latest) — Offline bidirectional Uyghur–Chinese–English dictionary (`713,628` entries), color-coded morphology & inflection tables, UEY ⇄ ULY script converter, and Index-Translate powered translation. Both apps share the exact same pomegranate crimson + golden star logo, Material You design language, and **231,700-word / 77,000-phrase** offline lexicon.
+
+## What's New in v2.1.0
+
+- **Unified Anar Logo**: Exact same pomegranate red (`#EE1C25`) + white `ئانار` + downward golden star icon and circular README logos as Anar Dictionary.
+- **Full Anar Dictionary Lexicon & Phrase Prediction**: Merged **231,700** single words (`+93,628` new words from `entries`, `lexicon`, and `lexicon_variants`) plus **77,000** bigram/trigram continuation rules (`ug_phrases.txt`) from `340,275` deduplicated multi-word idioms, collocations, and examples — blended seamlessly with **KenLM** neural character-level prediction and contextual prefix boosting.
+- **Material You Expressive UI & Animations**: Adopted Anar Dictionary’s Pomegranate Crimson + Warm Parchment palette (with Android 12+ wallpaper Dynamic Color toggle), 4-option bouncy `PillSegmentedToggle`, spring-scaled sliders/buttons, staggered card entrance, smooth toolbar crossfade, panel `Fade + ChangeBounds` transitions, soft pill keys, tactile key press inset, and animated key preview bubbles.
+- **Ecosystem Linkage**: In-app **Anar Ecosystem** card inside Settings to launch or download Anar Dictionary directly.
 
 ## Features
 

@@ -49,6 +49,7 @@ class InputLogic(
     var autoCapitalize: Boolean = true
     var autoCorrect: Boolean = true
     var rememberWords: Boolean = true
+    var contextWordsProvider: (() -> List<String>)? = null
 
     private val buffer = StringBuilder()
     private var hasTrailingAutoSpace = false
@@ -510,11 +511,19 @@ class InputLogic(
         } else {
             buffer.toString()
         }
-        val rawFound = dictionary.candidates(ueyPrefix, fuzzy = script == Script.ULY, limit = 16)
+        val ctxWords = contextWordsProvider?.invoke().orEmpty()
+        val ctxBoost = dictionary.contextBoostSet(ctxWords)
+        val rawFound = dictionary.candidates(
+            prefix = ueyPrefix,
+            fuzzy = script == Script.ULY,
+            limit = 16,
+            contextBoost = ctxBoost,
+        )
         val found = if (rawFound.size > 1 && KenLmScorer.isReady()) {
             rawFound.sortedByDescending { candidate ->
                 val exactBoost = if (candidate == ueyPrefix) 100f else 0f
-                exactBoost + KenLmScorer.score(candidate)
+                val phraseBoost = if (candidate in ctxBoost) 40f else 0f
+                exactBoost + phraseBoost + KenLmScorer.score(candidate)
             }
         } else {
             rawFound

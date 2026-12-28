@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">Anar キーボード</string>
+    <string name="app_name">アナールキーボード</string>
     <string name="app_subtitle">ウイグル語 &amp; ラテンウイグル文字オフラインキーボード</string>
 
-    <string name="settings_title">Anar キーボード</string>
+    <string name="settings_title">アナールキーボード</string>
     <string name="settings_setup_card_title">キーボードの状態</string>
     <string name="settings_status_ready">有効かつ使用中</string>
     <string name="settings_status_enabled_not_default">有効（未選択）</string>
@@ -107,4 +107,15 @@
     <string name="notification_permission_message">新しいバージョンが公開された際に通知を受け取るため、通知権限を許可してください。</string>
     <string name="grant_permission">許可</string>
     <string name="i_do_not_need_it">後で</string>
+
+    <string name="settings_dynamic_color">Material You ダイナミックカラー</string>
+    <string name="settings_dynamic_color_desc">Android 12+ で壁紙の色に合わせます。オフ時はアナール・ザクロレッドの標準テーマを使用します</string>
+    <string name="settings_section_ecosystem">アナール・エコシステム</string>
+    <string name="ecosystem_motto">「アナール（阿那礼 / ئانار）」はザクロを意味し、「中国の56の民族がザクロの種のように固く結ばれ合う」という願いが込められています。</string>
+    <string name="ecosystem_dict_title">アナール・ウイグル語中国語辞典</string>
+    <string name="ecosystem_dict_desc">713,628 語のオフライン双方向辞典（英語検索対応）、色分け形態素・活用表、伝統／ラテン文字変換、Index-Translate 翻訳を収録。</string>
+    <string name="ecosystem_lexicon_stats">同梱共有語彙：231,700 語 · 77,000 フレーズ規則</string>
+    <string name="ecosystem_open_dict">辞典を開く</string>
+    <string name="ecosystem_download_dict">辞典を入手</string>
+    <string name="ecosystem_github">GitHub</string>
 </resources>

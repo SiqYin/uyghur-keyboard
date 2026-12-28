@@ -1,17 +1,19 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.UyghurKeyboard" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#80D6B0</item>
-        <item name="colorOnPrimary">#003827</item>
-        <item name="colorPrimaryContainer">#00513A</item>
-        <item name="colorOnPrimaryContainer">#B7F0D4</item>
-        <item name="colorSecondary">#B3CCBE</item>
-        <item name="colorOnSecondary">#1E352B</item>
-        <item name="colorSecondaryContainer">#354B40</item>
-        <item name="colorOnSecondaryContainer">#CFE9DA</item>
-        <item name="colorSurface">#101513</item>
-        <item name="colorSurfaceVariant">#404943</item>
-        <item name="colorOutline">#8A938C</item>
-        <item name="android:colorBackground">#0F1412</item>
+        <item name="colorPrimary">#FF897D</item>
+        <item name="colorOnPrimary">#690005</item>
+        <item name="colorPrimaryContainer">#8C1D18</item>
+        <item name="colorOnPrimaryContainer">#FFDAD5</item>
+        <item name="colorSecondary">#7FD5D1</item>
+        <item name="colorOnSecondary">#003735</item>
+        <item name="colorSecondaryContainer">#004F4D</item>
+        <item name="colorOnSecondaryContainer">#9BF2EE</item>
+        <item name="colorTertiary">#F0C15C</item>
+        <item name="colorOnTertiary">#3E2D00</item>
+        <item name="colorSurface">#161311</item>
+        <item name="colorSurfaceVariant">#28231F</item>
+        <item name="colorOutline">#4D443B</item>
+        <item name="android:colorBackground">#161311</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
