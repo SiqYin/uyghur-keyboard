@@ -730,6 +730,14 @@ class SettingsActivity : AppCompatActivity() {
         body.addView(makeDivider())
         addSwitchRow(
             body,
+            R.string.settings_suffix_suggestion,
+            R.string.settings_suffix_suggestion_desc,
+            getter = { store.suffixSuggestion },
+            setter = { store.suffixSuggestion = it }
+        )
+        body.addView(makeDivider())
+        addSwitchRow(
+            body,
             R.string.settings_remember_words,
             R.string.settings_remember_words_desc,
             getter = { store.rememberWords },

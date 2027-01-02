@@ -43,6 +43,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Run unit tests
+        run: gradle testReleaseUnitTest --no-daemon
+
       - name: Decode release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -86,17 +89,17 @@ jobs:
           name: Anar Keyboard ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           body: |
-            Anar Keyboard 2.2.0 — Ultra-Slim APK & On-Demand KenLM Model Manager
+            Anar Keyboard 2.2.1 — Uyghur Grammatical Suffix Suggestions (UEY & ULY)
 
             > “Anar” (阿那礼 / ئانار / アナール) means pomegranate — symbolizing that China’s 56 ethnic groups are held tightly together like pomegranate seeds.
 
-            - **Ultra-Slim Default APK (~96% Smaller)**: Removed the bundled 231 MB `char_trie_q8.bin` from the default APK and enabled R8 code shrinking + resource shrinking (with JNI keep rules). Keeps 100% of keyboard features, 231,700 words, 77,000 phrase rules, all 12 UKIJ fonts, and the native KenLM engine.
-            - **Seamless Legacy Upgrade Detection**: Existing users upgrading from `< v2.2.0` automatically retain and detect their previously installed `filesDir/kenlm/char_trie_q8.bin` model — Settings displays **“Model Downloaded” / “该模型已下载”** immediately and activates it with zero re-download.
-            - **Optional In-App Model Manager**:
-              - Download `char_trie_q8.bin` (~220 MB) manually inside Settings with multi-source auto-fallback (`hf-mirror.com` → `huggingface.co`), HTTP 301/302/303/307/308 redirect handling, HTTP Range resume support, free-space check, SHA-256 verification, atomic install, and instant hot-load.
-              - Local `.bin` file import via system file picker (SAF) for offline installation.
-              - One-tap thread-safe model deletion to reclaim ~220 MB anytime.
-            - Signed with the same permanent PKCS12 release keystore as `2.0.2`–`2.1.1` — installs directly as an in-place update without uninstalling.
+            - **Suffix candidates alongside word candidates**: While typing a word stem, the candidate bar keeps normal word suggestions and appends predicted grammatical suffixes marked with a leading hyphen (`-`). Ordinary candidates never start with `-`; only suffixes do.
+            - **Traditional (UEY) & Latin (ULY) formats**: ULY displays suffixes as `-qi`, `-ning`, `-lar` and commits Latin words directly. UEY displays suffixes as `-قى`, `-نىڭ` rendered RTL with the hyphen adjacent to the stem, and commits standard Arabic-script Uyghur.
+            - **Works both while typing and after a word is on screen**: After committing a base word (e.g. `bulaq` on screen), suffix candidates remain available in the bar; tapping one transforms the committed word on screen in place (`bulaq` → `buliqi`) while preserving trailing spaces and sentence-initial capitalization. Suffixes can be chained for further inflections.
+            - **Linguistically grounded morphophonology**: Implements back/front vowel harmony, rounding harmony, suffix-initial devoicing (`d→t`, `g→k`, `gh→q`), dative `-gha/-ge/-qa/-ke` selection, stem vowel weakening (`a/e → i`, e.g. `bulaq` + `-qi` → `buliqi`, `tamaq` + `-qi` → `tamiqi`), q-final + `-qi` coalescence, common verb-stem alternations (`yaz` → `yëzip`, `kël-ip`), and dictionary-frequency attestation ranking against the bundled 231,700-word lexicon. Covers case declensions, plural, possessive/person endings, derivational suffixes (`-qi/-ki`, `-liq/-luq/-lik/-lük`, `-chi`, `-siz`, etc.), and verb tense/aspect/participle/converb/negation suffixes (verb endings appear when the stem has verb evidence).
+            - **New setting**: Added a five-language “Suffix Suggestions / 语法尾缀联想” toggle (on by default) under Settings, included in factory reset.
+            - **Automated unit tests**: Added JUnit suites for the suffix morphology engine and InputLogic candidate/commit flows, executed in CI before the signed release build.
+            - **Signature & compatibility**: `versionCode 18`, `versionName 2.2.1`, signed with the same permanent PKCS12 release keystore as `2.0.2`–`2.2.0` — installs directly as an in-place update preserving settings and user dictionary. Keeps the ultra-slim (~8 MB) APK with optional on-demand KenLM model download from `2.2.0`.
           files: AnarKeyboard-*.apk
           draft: false
           prerelease: false

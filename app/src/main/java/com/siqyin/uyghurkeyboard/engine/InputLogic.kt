@@ -9,7 +9,12 @@ import java.util.ArrayDeque
 import java.util.Locale
 
 /** One candidate row item: what is shown and what is committed. */
-data class Candidate(val display: String, val commit: String)
+data class Candidate(
+    val display: String,
+    val commit: String,
+    val isSuffix: Boolean = false,
+    val suffixRuleId: String = "",
+)
 
 /**
  * Shared input state machine for Uyghur (UEY / ULY) and English keyboards.
@@ -52,6 +57,7 @@ class InputLogic(
     var autoCapitalize: Boolean = true
     var autoCorrect: Boolean = true
     var rememberWords: Boolean = true
+    var suffixSuggestion: Boolean = true
     var contextWordsProvider: (() -> List<String>)? = null
 
     private val buffer = StringBuilder()
@@ -511,6 +517,28 @@ class InputLogic(
         val connection = host.inputConnection() ?: return
         flushCharDeleteBatch()
         cancelFlashIfNeeded(connection)
+        if (candidate.isSuffix) {
+            if (buffer.isNotEmpty()) {
+                val out = candidate.commit
+                val leading = if (needsLeadingSpaceBeforeComposing(connection)) " " else ""
+                val trailing = if (autoSpace && !out.endsWith(" ")) " " else ""
+                buffer.clear()
+                connection.commitText("$leading$out$trailing", 1)
+                hasTrailingAutoSpace = trailing == " "
+                learnWord(out)
+                host.onWordCommitted(out)
+                wordCap = false
+                shiftArmed = false
+                manualShiftOverride = false
+                sentenceStart = false
+                host.onShiftChanged(capsLock)
+                updateCandidates()
+            } else {
+                commitIdleSuffix(connection, candidate)
+                updateCandidates()
+            }
+            return
+        }
         val out = candidate.commit
         val leading = if (needsLeadingSpaceBeforeComposing(connection)) " " else ""
         val trailing = if (autoSpace && !out.endsWith(" ")) " " else ""
@@ -526,6 +554,71 @@ class InputLogic(
         host.onShiftChanged(capsLock)
         updateCandidates()
     }
+
+    /**
+     * Apply a suffix to the Uyghur word immediately before the cursor when idle (no composing
+     * buffer). The word on screen is replaced in place and any trailing spaces after it are
+     * preserved, e.g. `bulaq ` + `-qi` -> `buliqi `.
+     */
+    private fun commitIdleSuffix(connection: InputConnection, candidate: Candidate) {
+        val before = connection.getTextBeforeCursor(96, 0)?.toString() ?: return
+        var end = before.length
+        var ws = 0
+        while (end > 0 && before[end - 1] == ' ') {
+            end--
+            ws++
+        }
+        var start = end
+        while (start > 0 && isSuffixWordChar(before[start - 1])) {
+            start--
+        }
+        if (start >= end) return
+        val rawWord = before.substring(start, end)
+        val stemUey = if (script == Script.ULY) Transliterator.toUyghur(rawWord) else rawWord
+        val ruleId = candidate.suffixRuleId
+        val sug = if (ruleId.isNotEmpty()) {
+            UyghurSuffixes.inflectByRule(stemUey, ruleId, dictionary::wordFrequency)
+        } else {
+            null
+        }
+        val inflectedUey = sug?.inflectedUey ?: run {
+            // Fallback when rule id missing: candidate.commit already holds inflected form.
+            if (candidate.commit.isEmpty()) return
+            val outFallback = candidate.commit
+            val trailingFb = " ".repeat(ws)
+            connection.deleteSurroundingText(end - start + ws, 0)
+            connection.commitText(outFallback + trailingFb, 1)
+            hasTrailingAutoSpace = ws > 0 && autoSpace
+            host.onWordCommitted(outFallback)
+            return
+        }
+        val out = if (script == Script.ULY) {
+            val latin = Transliterator.toLatin(inflectedUey)
+            if (rawWord.firstOrNull()?.isUpperCase() == true) capitalizeFirst(latin) else latin
+        } else {
+            inflectedUey
+        }
+        val trailing = " ".repeat(ws)
+        connection.beginBatchEdit()
+        try {
+            connection.deleteSurroundingText(end - start + ws, 0)
+            connection.commitText(out + trailing, 1)
+        } finally {
+            connection.endBatchEdit()
+        }
+        hasTrailingAutoSpace = ws > 0 && autoSpace
+        manualShiftOverride = false
+        learnWord(out)
+        host.onWordCommitted(out)
+        host.onShiftChanged(capsLock)
+    }
+
+    private fun isSuffixWordChar(c: Char): Boolean =
+        if (script == Script.ULY) {
+            c.isLetter() || c == '\'' || c == '’'
+        } else {
+            isUyghurLetter(c)
+        }
 
     fun reset() {
         cancelFlashTimerOnly()
@@ -649,7 +742,7 @@ class InputLogic(
         val found = dictionary.candidates(
             prefix = ueyPrefix,
             fuzzy = script == Script.ULY,
-            limit = 16,
+            limit = if (suffixSuggestion) 12 else 16,
             contextBoost = ctxBoost,
         )
         val corrections = if (found.isEmpty() && autoCorrect) dictionary.corrections(ueyPrefix, limit = 6) else emptyList()
@@ -661,7 +754,21 @@ class InputLogic(
                 Candidate(word, word)
             }
         }
-        host.onCandidatesChanged(items)
+        val suffixItems = if (suffixSuggestion) buildComposingSuffixCandidates(ueyPrefix) else emptyList()
+        host.onCandidatesChanged(items + suffixItems)
+    }
+
+    private fun buildComposingSuffixCandidates(ueyStem: String): List<Candidate> {
+        val suggestions = UyghurSuffixes.suggest(ueyStem, limit = 6, freq = dictionary::wordFrequency)
+        return suggestions.map { sug ->
+            if (script == Script.ULY) {
+                val suffixLatin = Transliterator.toLatin(sug.suffixUey)
+                val wordLatin = applyCase(Transliterator.toLatin(sug.inflectedUey))
+                Candidate("-$suffixLatin", wordLatin, isSuffix = true, suffixRuleId = sug.ruleId)
+            } else {
+                Candidate("-${sug.suffixUey}", sug.inflectedUey, isSuffix = true, suffixRuleId = sug.ruleId)
+            }
+        }
     }
 
     companion object {

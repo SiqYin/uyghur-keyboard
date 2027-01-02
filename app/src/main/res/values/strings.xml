@@ -150,4 +150,6 @@
     <string name="model_delete_confirm_msg">Frees ~220 MB of storage. Built-in 231,700 words and 77,000 phrase rules remain fully usable, and you can re-download anytime.</string>
     <string name="model_delete_done">KenLM model removed</string>
     <string name="model_install_done">KenLM model installed and active</string>
+    <string name="settings_suffix_suggestion">Suffix Suggestions</string>
+    <string name="settings_suffix_suggestion_desc">Suggest case, possessive and derivational suffixes (e.g. -ning, -qi) while typing or after a word is committed</string>
 </resources>

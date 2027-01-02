@@ -38,6 +38,7 @@ import com.siqyin.uyghurkeyboard.engine.InputLogic
 import com.siqyin.uyghurkeyboard.engine.KenLmScorer
 import com.siqyin.uyghurkeyboard.engine.Transliterator
 import com.siqyin.uyghurkeyboard.engine.UyghurDictionary
+import com.siqyin.uyghurkeyboard.engine.UyghurSuffixes
 import com.siqyin.uyghurkeyboard.keyboard.ClipboardEntry
 import com.siqyin.uyghurkeyboard.keyboard.ClipboardPanelView
 import com.siqyin.uyghurkeyboard.keyboard.ClipboardStore
@@ -164,8 +165,15 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
                     feedback()
                 }
 
-                override fun onPickPrediction(word: String) {
-                    commitPrediction(word)
+                override fun onPickPrediction(candidate: Candidate) {
+                    if (candidate.isSuffix) {
+                        candidatesExpanded = false
+                        logic.commitCandidate(candidate)
+                        showActivePanel()
+                        feedback()
+                    } else {
+                        commitPrediction(candidate.commit)
+                    }
                 }
 
                 override fun onToggleCandidateExpand() {
@@ -338,6 +346,7 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
         logic.autoCapitalize = store.autoCapitalize
         logic.autoCorrect = store.autoCorrect
         logic.rememberWords = store.rememberWords
+        logic.suffixSuggestion = store.suffixSuggestion
         contextWords.clear()
 
         screen = Screen.UYGHUR
@@ -724,10 +733,16 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             tb.showCandidates(logic.currentRaw(), lastCandidates, expandable = lastCandidates.size > 4)
             return
         }
-        if (suppressPredictionsForTools || !store.nextWordPrediction || screen != Screen.UYGHUR ||
-            contextWords.isEmpty() || page != Page.LETTERS
-        ) {
+        if (suppressPredictionsForTools || screen != Screen.UYGHUR || page != Page.LETTERS) {
             tb.showTools()
+            return
+        }
+
+        val suffixItems = idleSuffixCandidates(4)
+        val showWordPreds = store.nextWordPrediction && contextWords.isNotEmpty()
+
+        if (!showWordPreds) {
+            if (suffixItems.isNotEmpty()) tb.showPredictions(suffixItems) else tb.showTools()
             return
         }
 
@@ -750,9 +765,9 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             }
         }
 
-        if (combined.isNotEmpty()) {
-            val words = combined.map { uey -> if (scriptUly) Transliterator.toLatin(uey) else uey }
-            tb.showPredictions(words)
+        val initialItems = predictionItems(combined, maxWords = if (suffixItems.isNotEmpty()) 4 else 8) + suffixItems
+        if (initialItems.isNotEmpty()) {
+            tb.showPredictions(initialItems)
         } else {
             tb.showTools()
         }
@@ -783,16 +798,63 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
                 }
                 if (merged.isEmpty()) return@execute
 
-                val displayWords = merged.map { uey -> if (ulyAtDispatch) Transliterator.toLatin(uey) else uey }
                 mainHandler.post {
                     if (predictGen.get() != gen) return@post
                     if (logic.hasComposing() || suppressPredictionsForTools || page != Page.LETTERS || screen != Screen.UYGHUR) {
                         return@post
                     }
-                    toolbar?.showPredictions(displayWords)
+                    val sfx = if (ulyAtDispatch == scriptUly) idleSuffixCandidates(4) else emptyList()
+                    val items = predictionItems(merged, maxWords = if (sfx.isNotEmpty()) 4 else 8) + sfx
+                    if (items.isNotEmpty()) toolbar?.showPredictions(items)
                 }
             }
         }
+    }
+
+    private fun predictionItems(wordsUey: Set<String>, maxWords: Int): List<Candidate> =
+        wordsUey.take(maxWords).map { uey ->
+            val w = if (scriptUly) Transliterator.toLatin(uey) else uey
+            Candidate(w, w)
+        }
+
+    /** Suffix candidates for the Uyghur word immediately preceding the cursor in idle mode. */
+    private fun idleSuffixCandidates(limit: Int): List<Candidate> {
+        if (!store.suffixSuggestion || limit <= 0 || screen != Screen.UYGHUR || page != Page.LETTERS) {
+            return emptyList()
+        }
+        val conn = currentInputConnection ?: return emptyList()
+        val before = runCatching { conn.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: return emptyList()
+        var end = before.length
+        while (end > 0 && before[end - 1] == ' ') end--
+        if (end <= 0) return emptyList()
+        var start = end
+        while (start > 0 && isIdleSuffixChar(before[start - 1])) start--
+        if (start >= end) return emptyList()
+        if (start > 0 && before[start - 1].isLetterOrDigit()) return emptyList()
+        val rawWord = before.substring(start, end)
+        val stemUey = if (scriptUly) Transliterator.toUyghur(rawWord) else rawWord
+        if (stemUey.length < 2 || !stemUey.all { UyghurSuffixes.UEY_LETTERS.contains(it) }) return emptyList()
+
+        val suggestions = UyghurSuffixes.suggest(stemUey, limit = limit, freq = dictionary::wordFrequency)
+        return suggestions.map { sug ->
+            if (scriptUly) {
+                val disp = "-" + Transliterator.toLatin(sug.suffixUey)
+                val word = Transliterator.toLatin(sug.inflectedUey)
+                val cased = if (rawWord.firstOrNull()?.isUpperCase() == true) {
+                    word.substring(0, 1).uppercase() + word.substring(1)
+                } else {
+                    word
+                }
+                Candidate(disp, cased, isSuffix = true, suffixRuleId = sug.ruleId)
+            } else {
+                Candidate("-${sug.suffixUey}", sug.inflectedUey, isSuffix = true, suffixRuleId = sug.ruleId)
+            }
+        }
+    }
+
+    private fun isIdleSuffixChar(c: Char): Boolean {
+        if (scriptUly) return (c in 'a'..'z') || (c in 'A'..'Z') || c == '\'' || c == 'ë' || c == 'ö' || c == 'ü' || c == 'É' || c == 'Ë' || c == 'Ö' || c == 'Ü'
+        return UyghurSuffixes.UEY_LETTERS.contains(c)
     }
 
     private fun commitPrediction(displayWord: String) {
@@ -832,7 +894,8 @@ class UyghurImeService : InputMethodService(), KeyboardView.Listener, InputLogic
             override fun onBindViewHolder(holder: CandGridVH, position: Int) {
                 val cand = items[position]
                 holder.tv.text = cand.display
-                holder.tv.typeface = if (position == 0) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                holder.tv.textDirection = if (scriptUly) View.TEXT_DIRECTION_LTR else View.TEXT_DIRECTION_RTL
+                holder.tv.typeface = if (position == 0 && !cand.isSuffix) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 holder.tv.setTextColor(if (position == 0) pal.chipActiveText else pal.text)
                 val bg = GradientDrawable().apply {
                     setColor(if (position == 0) pal.chipActiveBackground else pal.cardBackground)

@@ -23,6 +23,14 @@ Anar Keyboard is a lightweight, privacy-first Uyghur input method for Android fe
 
 - **[Anar Uyghur-Chinese Dictionary (`SiqYin/anar-dictionary`)](https://github.com/SiqYin/anar-dictionary)** · [Latest Release APK](https://github.com/SiqYin/anar-dictionary/releases/latest) — Offline bidirectional Uyghur–Chinese–English dictionary (`713,628` entries), color-coded morphology & inflection tables, UEY ⇄ ULY script converter, and Index-Translate powered translation. Both apps share the exact same pomegranate crimson + golden star logo, Material You design language, and **231,700-word / 77,000-phrase** offline lexicon.
 
+## What's New in v2.2.1
+
+- **Grammatical Suffix Suggestions (UEY & ULY)**: Predicted suffixes appear in the candidate bar alongside normal word candidates — marked with a leading hyphen (`-qi` in ULY, RTL `-قى` in UEY), while ordinary word candidates never start with `-`.
+- **Inflect committed words on screen**: After a base word is committed (e.g. `bulaq` on screen), tap a suffix candidate to transform it in place (`bulaq` → `buliqi`), preserving spaces and sentence-initial capitalization. Suffixes can also be picked while typing and chained together.
+- **Uyghur morphophonology**: Vowel & rounding harmony, consonant devoicing, dative/locative allomorphs, stem vowel weakening (`bulaq` + `-qi` → `buliqi`), and ranking backed by the 231,700-word dictionary across case, plural, possessive, derivational and verbal suffixes.
+- **Toggle & tests**: New five-language “Suffix Suggestions / 语法尾缀联想” setting (on by default), plus JUnit suites run in CI before every signed build.
+- Signed with the same permanent release key as `2.0.2`–`2.2.0` (in-place upgrade), keeping the ~8 MB ultra-slim APK with optional KenLM download.
+
 ## What's New in v2.1.0
 
 - **Unified Anar Logo**: Exact same pomegranate red (`#EE1C25`) + white `ئانار` + downward golden star icon and circular README logos as Anar Dictionary.
@@ -51,7 +59,7 @@ and any third-party SDK.
 
 ## Permissions
 
-`android.permission.VIBRATE` only. The app has no network permission.
+`android.permission.VIBRATE` (haptics), `android.permission.INTERNET` (only for user-initiated app update checks and optional KenLM model downloads — never cloud typing), and `android.permission.POST_NOTIFICATIONS` (optional update notifications).
 
 ## Install
 

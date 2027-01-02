@@ -149,4 +149,6 @@
     <string name="model_delete_confirm_msg">تەخمىنەن 220 MB بوشلۇق بوشىتىدۇ. ئىچكى 231,700 سۆز ۋە 77,000 قائىدە نورمال ئىشلەيدۇ، كېيىن قايتا چۈشۈرگىلى بولىدۇ.</string>
     <string name="model_delete_done">KenLM مودېلى ئۆچۈرۈلدى</string>
     <string name="model_install_done">KenLM مودېلى ئاپتوماتىك قاچىلىنىپ قوزغىتىلدى</string>
+    <string name="settings_suffix_suggestion">قوشۇلما مۆلچەرى</string>
+    <string name="settings_suffix_suggestion_desc">سۆز يىلتىزىنى كىرگۈزگەندە ياكى سۆز كىرگۈزۈپ بولغاندىن كېيىن، ئىگىلەنمە ۋە سۆز ياساش قوشۇلمىلىرىنى (-qi, -ning قاتارلىق) كۆرسىتىدۇ</string>
 </resources>

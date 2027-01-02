@@ -149,4 +149,6 @@
     <string name="model_delete_confirm_msg">約220 MBの容量を解放します。内蔵の231,700語と77,000のフレーズ規則はそのまま利用でき、いつでも再ダウンロードできます。</string>
     <string name="model_delete_done">KenLM モデルを削除しました</string>
     <string name="model_install_done">KenLM モデルが自動インストールされました</string>
+    <string name="settings_suffix_suggestion">接尾辞サジェスト</string>
+    <string name="settings_suffix_suggestion_desc">語幹の入力中や単語の確定後に、格変化・所有・派生接尾辞（例: -qi, -ning）を候補バーに表示します</string>
 </resources>

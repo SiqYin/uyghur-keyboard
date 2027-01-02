@@ -424,6 +424,12 @@ class UyghurDictionary(context: Context) {
 
     fun topWords(limit: Int): List<String> = snapshot.frequent.take(limit)
 
+    /** Bundled + learned frequency for exact [word] (0 if unknown). Safe from any thread. */
+    fun wordFrequency(word: String): Int {
+        if (word.isEmpty()) return 0
+        return (snapshot.words[word] ?: 0) + (userWords[word] ?: 0)
+    }
+
     fun learn(word: String) {
         if (word.length < 2) return
         val next = synchronized(userWords) {

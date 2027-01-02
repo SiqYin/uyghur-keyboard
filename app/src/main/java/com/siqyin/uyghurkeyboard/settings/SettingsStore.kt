@@ -69,6 +69,10 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean("next_word_prediction", true)
         set(value) { prefs.edit().putBoolean("next_word_prediction", value).apply() }
 
+    var suffixSuggestion: Boolean
+        get() = prefs.getBoolean("suffix_suggestion", true)
+        set(value) { prefs.edit().putBoolean("suffix_suggestion", value).apply() }
+
     var rememberWords: Boolean
         get() = prefs.getBoolean("remember_words", true)
         set(value) { prefs.edit().putBoolean("remember_words", value).apply() }
@@ -114,6 +118,7 @@ class SettingsStore(context: Context) {
             .putBoolean("auto_capitalize", true)
             .putBoolean("auto_correct", true)
             .putBoolean("next_word_prediction", true)
+            .putBoolean("suffix_suggestion", true)
             .putBoolean("remember_words", true)
             .putBoolean("vibrate", true)
             .putBoolean("sound", false)

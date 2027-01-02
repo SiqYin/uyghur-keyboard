@@ -40,7 +40,7 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
         fun onOpenEditing()
         fun onOpenSettings()
         fun onPickCandidate(candidate: Candidate)
-        fun onPickPrediction(word: String)
+        fun onPickPrediction(candidate: Candidate)
         fun onToggleCandidateExpand()
         fun onBackToTools()
     }
@@ -258,6 +258,7 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
             if (idx > 0) candRow.addView(makeHairlineDivider())
             val tv = TextView(context).apply {
                 text = item.display
+                textDirection = if (isUly) View.TEXT_DIRECTION_LTR else View.TEXT_DIRECTION_RTL
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
                 typeface = if (idx == 0) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 setTextColor(if (idx == 0) palette.chipActiveText else palette.text)
@@ -280,9 +281,9 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
         candScroll.scrollTo(0, 0)
     }
 
-    fun showPredictions(words: List<String>) {
+    fun showPredictions(items: List<Candidate>) {
         hideStatus()
-        if (words.isEmpty()) {
+        if (items.isEmpty()) {
             showTools()
             return
         }
@@ -291,22 +292,23 @@ class KbdToolbarView(context: Context) : LinearLayout(context) {
         expandBtn.visibility = View.GONE
 
         candRow.removeAllViews()
-        words.forEachIndexed { idx, word ->
+        items.forEachIndexed { idx, item ->
             if (idx > 0) candRow.addView(makeHairlineDivider())
             val tv = TextView(context).apply {
-                text = word
+                text = item.display
+                textDirection = if (isUly) View.TEXT_DIRECTION_LTR else View.TEXT_DIRECTION_RTL
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                typeface = if (idx == 0) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                setTextColor(if (idx == 0) palette.chipActiveText else palette.text)
+                typeface = if (idx == 0 && !item.isSuffix) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (idx == 0 && !item.isSuffix) palette.chipActiveText else palette.text)
                 setPadding(dp(13), dp(5), dp(13), dp(5))
                 val shape = GradientDrawable().apply {
-                    setColor(if (idx == 0) palette.chipActiveBackground else Color.TRANSPARENT)
+                    setColor(if (idx == 0 && !item.isSuffix) palette.chipActiveBackground else Color.TRANSPARENT)
                     cornerRadius = dp(999).toFloat()
                 }
                 background = RippleDrawable(ColorStateList.valueOf(palette.keyPressed), shape, shape)
                 setOnClickListener {
                     bounceView(it)
-                    listener?.onPickPrediction(word)
+                    listener?.onPickPrediction(item)
                 }
             }
             candRow.addView(tv, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {

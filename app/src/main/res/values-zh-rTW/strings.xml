@@ -149,4 +149,6 @@
     <string name="model_delete_confirm_msg">將釋放約 220 MB 空間。內建 23.1 萬詞典與 7.7 萬片語聯想完全不受影響，之後隨時可重新下載。</string>
     <string name="model_delete_done">已刪除 KenLM 模型並釋放空間</string>
     <string name="model_install_done">KenLM 模型已自動安裝並生效</string>
+    <string name="settings_suffix_suggestion">語法尾綴聯想</string>
+    <string name="settings_suffix_suggestion_desc">輸入詞幹或上屏原形詞後，在選詞欄顯示變格、人稱與派生尾綴（如 -qi、-ning），支援詞根音變</string>
 </resources>
